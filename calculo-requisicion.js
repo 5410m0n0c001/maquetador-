@@ -375,6 +375,12 @@
     }
     // Kit de fiesta
     if (/infantil|xv|cumple/.test(norm(b.tipo_evento || '')) && !/kit de fiesta/.test(textoBrief)) pendientes.push('Kit de fiesta (pulseras, gorros, globos): definir si habrá y cuántos.');
+    // Montaje complementario (otra mesa, silla o plato base para algunas mesas): mientras ninguna mesa lo tenga
+    // asignado (mesaConfig.montaje = 'complementario'), se pide qué mesas lo llevan y cuántas piezas de cada cosa
+    var compl = String((d.montaje && d.montaje.complementario) || '').trim();
+    if (compl && !L.banquete.some(function (e) { return e.mesaConfig && e.mesaConfig.montaje === 'complementario'; })) {
+      pendientes.push('Montaje complementario (' + compl.replace(/\s+/g, ' ') + '): definir qué mesas lo llevan y cuántas piezas de cada cosa (mesas, sillas de cada modelo y platos base); el resto queda con el montaje principal.');
+    }
     // Fotos del montaje
     if (!((d.montaje && d.montaje.fotos) || []).length) pendientes.push('Faltan las fotos del montaje (álbum del brief).');
 

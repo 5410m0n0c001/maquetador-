@@ -1368,6 +1368,7 @@
 
   var MONTAJE_FIELDS = [
     { k: 'nombre', label: 'Montaje seleccionado' },
+    { k: 'complementario', label: 'Montaje complementario', type: 'textarea' },
     { k: 'cubierteria', label: 'Cubertería' },
     { k: 'loza', label: 'Loza' },
     { k: 'plato', label: 'Plato base / trinche' },
