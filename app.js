@@ -3085,6 +3085,13 @@
       html += '<section class="section"><h2>Montaje</h2>' + (montajeRows.length ? '<div class="kv">' + montajeRows.map(function (f) {
         return '<div' + (f.type === 'textarea' ? ' class="wide"' : '') + '><b>' + esc(f.label) + '</b>' + esc(m[f.k]) + '</div>';
       }).join('') + '</div>' : '');
+      // Montaje complementario sin mesas asignadas: el pendiente va aquí mismo, junto al montaje
+      if (m.complementario && !tablesList.some(function (t) { return t.mesaConfig && t.mesaConfig.montaje === 'complementario'; })) {
+        html += '<div class="pendientes"><b>Falta definir · Montaje complementario</b><ul>' +
+          '<li>Qué mesas llevan el montaje complementario (números de mesa).</li>' +
+          '<li>Cuántas piezas de cada cosa de ese montaje: mesas, sillas de cada modelo y platos base.</li>' +
+          '<li>Las demás mesas van con el montaje principal.</li></ul></div>';
+      }
       html += '<div class="montajes">' + gruposMesa.map(function (g) {
         var nums = g.nums.filter(Boolean);
         var mesas = g.principal ? 'Mesa principal' : (nums.length ? (nums.length === 1 ? 'Mesa ' : 'Mesas ') + rangos(nums) : '');

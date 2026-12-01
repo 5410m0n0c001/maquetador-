@@ -379,7 +379,9 @@
     // asignado (mesaConfig.montaje = 'complementario'), se pide qué mesas lo llevan y cuántas piezas de cada cosa
     var compl = String((d.montaje && d.montaje.complementario) || '').trim();
     if (compl && !L.banquete.some(function (e) { return e.mesaConfig && e.mesaConfig.montaje === 'complementario'; })) {
-      pendientes.push('Montaje complementario (' + compl.replace(/\s+/g, ' ') + '): definir qué mesas lo llevan y cuántas piezas de cada cosa (mesas, sillas de cada modelo y platos base); el resto queda con el montaje principal.');
+      pendientes.unshift('MONTAJE COMPLEMENTARIO (' + compl.replace(/\s+/g, ' ').replace(/\.$/, '') + '). Falta definir: ' +
+        '1) qué mesas lo llevan (números de mesa); 2) cuántas piezas de cada cosa de ese montaje (mesas, sillas de cada modelo y platos base). ' +
+        'Las demás mesas van con el montaje principal.');
     }
     // Fotos del montaje
     if (!((d.montaje && d.montaje.fotos) || []).length) pendientes.push('Faltan las fotos del montaje (álbum del brief).');
