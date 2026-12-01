@@ -262,7 +262,8 @@
       ilumina = true;
     }
     if (amen.some(function (a) { return /corazon gigante/.test(a); })) { sumar('Corazon gigante', 1, 'Decoración y estructuras'); ilumina = true; }
-    if (amen.some(function (a) { return /alfombra roja/.test(a); })) sumar('Alfombra roja', 1, 'Decoración y estructuras');
+    // Alfombra roja del brief: solo si no está ya en el plano (la del plano se cuenta abajo; no se duplica)
+    if (amen.some(function (a) { return /alfombra roja/.test(a); }) && !elements.some(function (e) { return e.type === 'red_carpet'; })) sumar('Alfombra roja', 1, 'Decoración y estructuras');
     if (ilumina) {
       sumar('Focos para letras gigantes', '', 'Iluminación y eléctrico', 'POR CONFIRMAR: cuántos focos lleva cada letra');
       sumar('Extensión eléctrica', '', 'Iluminación y eléctrico', 'POR CONFIRMAR: cuántas');
