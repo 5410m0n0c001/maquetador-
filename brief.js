@@ -383,6 +383,18 @@
   }
 
   function normNombre(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); }
+  // Capitán, DJ y anfitrión ven sus eventos en orden cronológico: primero los próximos (el más cercano arriba),
+  // después los que ya pasaron (el más reciente primero) y al final los que no tienen fecha
+  function ordenCronologico(lista) {
+    var hoy = new Date();
+    hoy = hoy.getFullYear() + '-' + ('0' + (hoy.getMonth() + 1)).slice(-2) + '-' + ('0' + hoy.getDate()).slice(-2);
+    var grupo = function (f) { return !f ? 2 : f >= hoy ? 0 : 1; };
+    return lista.slice().sort(function (a, b) {
+      var fa = a.fecha_evento || '', fb = b.fecha_evento || '', ga = grupo(fa), gb = grupo(fb);
+      if (ga !== gb) return ga - gb;
+      return ga === 0 ? fa.localeCompare(fb) : fb.localeCompare(fa);
+    });
+  }
   // El evento está asignado al capitán si el Staff lo registra como Capitán o Coordinador
   function asignadoA(staff, nombre) {
     return (Array.isArray(staff) ? staff : []).some(function (p) {
@@ -1018,14 +1030,13 @@
         if (res.error) { toast('No se pudieron cargar los eventos.', 'error'); return; }
         if (_dj || _permitidos.length) {
           // DJ y anfitrión: como los capitanes, solo los eventos a los que da acceso su contraseña (próximos primero)
-          res.data = res.data.filter(function (ev) { return _permitidos.indexOf(ev.id) > -1; })
-            .sort(function (a, b) { return String(a.fecha_evento || '').localeCompare(String(b.fecha_evento || '')); });
+          res.data = ordenCronologico(res.data.filter(function (ev) { return _permitidos.indexOf(ev.id) > -1; }));
           Array.prototype.forEach.call(grid.querySelectorAll('#btn-new-event, #btn-new-bodega'), function (b) { b.remove(); });
           if (res.data.length === 1) { closeModals(); yaEligio(); goToEvent(res.data[0].id, openEventWelcome); return; }
           if (!res.data.length) grid.insertAdjacentHTML('beforeend', '<p class="vale-vacio">Esta contraseña no tiene eventos asignados.</p>');
         }
         if (_capitan) {
-          res.data = res.data.filter(function (ev) { return asignadoA(ev.staff, _capitan); });
+          res.data = ordenCronologico(res.data.filter(function (ev) { return asignadoA(ev.staff, _capitan); }));
           Array.prototype.forEach.call(grid.querySelectorAll('#btn-new-event, #btn-new-bodega'), function (b) { b.remove(); });
           if (!res.data.length) grid.insertAdjacentHTML('beforeend', '<p class="vale-vacio">No tienes eventos asignados. El planner debe registrarte como Capitán en el Staff del evento.</p>');
         }

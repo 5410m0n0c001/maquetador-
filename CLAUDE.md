@@ -93,5 +93,6 @@ respétalos; si un evento no los cumple, avisa antes de corregirlo.
   `data.accesos = [{ rol: "dj" | "cliente", nombre, clave }]`. Con un solo evento entra directo; con varios ve la lista
   de SOLO esos (como los capitanes). Dos opciones: "Plano en 3D" (pantalla completa, con Todo/Salón/Cóctel/Áreas verdes)
   y "Minuto a minuto" (croquis arriba; el anfitrión ve además los invitados por mesa).
+- La lista de eventos de capitán, DJ y anfitrión va en orden cronológico: próximos primero (el más cercano arriba), luego los pasados y al final los sin fecha (`ordenCronologico` en brief.js).
 - Al tocar la cabina del DJ en el plano se muestra el DJ (proveedor con servicio "DJ" del evento).
 - Al tocar una mesa se muestran sus invitados, también en pantalla completa.
