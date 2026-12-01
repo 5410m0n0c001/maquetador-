@@ -977,6 +977,7 @@
 
     if (hasMesa && elem.mesaConfig) {
       setVal('mesa-numero', elem.mesaConfig.mesaNum || 0);
+      setVal('mesa-montaje', elem.mesaConfig.montaje || '');
       
       var mantelSelect = document.getElementById('mesa-mantel-color');
       if (mantelSelect) {
@@ -1163,7 +1164,30 @@
         if (!elem || !elem.mesaConfig) return;
         var val = el.type === 'checkbox' ? el.checked : el.value;
         elem.mesaConfig[field] = val;
-        
+
+        // Montaje principal / complementario: al pasar una mesa a un montaje se le copian la mesa, la silla y el
+        // plato base de otra mesa que ya esté en ese montaje (la primera del complementario se ajusta a mano)
+        if (field === 'montaje') {
+          var modelo = AppState.elements.find(function (o) {
+            return o.id !== elem.id && o.mesaConfig && !/^table_honor/.test(o.type) && /^table_/.test(o.type) &&
+              (o.mesaConfig.montaje || '') === (val || '');
+          });
+          if (modelo) {
+            saveHistory();
+            elem.type = modelo.type;
+            elem.color = modelo.color;
+            ['tipoSilla', 'sillaFunda', 'sillaCojin', 'platoBase', 'platoBase2'].forEach(function (k) {
+              if (modelo.mesaConfig[k] !== undefined) elem.mesaConfig[k] = modelo.mesaConfig[k]; else delete elem.mesaConfig[k];
+            });
+            elem.inventario = Object.assign({}, elem.inventario || {});
+            ['mesa', 'silla'].forEach(function (k) { if ((modelo.inventario || {})[k]) elem.inventario[k] = modelo.inventario[k]; else delete elem.inventario[k]; });
+            showToast('Mesa en montaje ' + (val ? 'complementario' : 'principal') + ': se copió mesa, silla y plato base de ' + (modelo.name || 'otra mesa') + '.', 'success');
+            _populateInspector(elem);
+          } else if (val === 'complementario') {
+            showToast('Primera mesa del montaje complementario: ajusta su silla y plato base; las siguientes los copian.', 'info');
+          }
+        }
+
         if (field === 'ensambleTipo') {
           if (val === 'angosto') {
             elem.h = 1.6;
@@ -1231,6 +1255,7 @@
 
 
     mesaInp('mesa-numero', 'mesaNum');
+    mesaInp('mesa-montaje', 'montaje');
     mesaInp('mesa-mantel-color', 'mantelColor');
     mesaInp('mesa-camino-color', 'caminoColor');
     mesaInp('mesa-camino-acomodo', 'caminoAcomodo');
@@ -2964,9 +2989,11 @@
           (f.etiqueta || f.descripcion ? '<figcaption>' + (f.etiqueta ? '<b>' + esc(f.etiqueta) + '</b>' : '') + (f.descripcion ? '<div class="desc">' + esc(f.descripcion) + '</div>' : '') + '</figcaption>' : '') + '</figure>';
       }).join('') + '</div>';
     };
-    var lleva = function (c, inv) {
+    var lleva = function (c, inv, tipo) {
       var items = [];
       inv = inv || {};
+      // Con montaje complementario, cada mesa dice cuál lleva (en el montaje único sale como variación con sus mesas)
+      if ((data.montaje || {}).complementario && !/^table_honor/.test(tipo || '')) items.push(['Montaje', c.montaje === 'complementario' ? 'Complementario' : 'Principal']);
       if (inv.mesa) items.push(['Mesa', inv.mesa]);
       if (c.mantelColor) items.push(['Mantel', c.mantelColor === 'sin_mantel' ? 'Sin mantel' : cap(c.mantelColor)]);
       if (c.caminoColor && c.caminoColor !== 'ninguno') items.push(['Camino', cap(c.caminoColor) + (c.caminoAcomodo ? ' (' + c.caminoAcomodo + ')' : '')]);
@@ -3000,7 +3027,7 @@
         a.n++; a.lugares += parseInt(t.chairs, 10) || 0;
         return;
       }
-      var items = lleva(c, t.inventario);
+      var items = lleva(c, t.inventario, t.type);
       var firma = t.type + '|' + JSON.stringify(items) + '|' + (c.menu || '');
       var g = gruposMesa.find(function (x) { return x.firma === firma; });
       if (!g) gruposMesa.push(g = { firma: firma, t: t, items: items, menu: c.menu || '', nums: [], sillas: [], principal: t.type.indexOf('table_honor') === 0 });
