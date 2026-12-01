@@ -2386,6 +2386,7 @@
     printWindow.document.open();
     printWindow.document.write(html);
     printWindow.document.close();
+    _croquisComoImagen(printWindow.document);
   }
 
   function exportPDF() {
@@ -2413,6 +2414,56 @@
       return;
     }
     _fichaTecnica(svgEl, printWindow);
+  }
+
+  // El croquis va al PDF como IMAGEN, no como SVG: los visores sencillos (vista previa de WhatsApp, celulares)
+  // no muestran el SVG impreso (transparencias, giro de la hoja) y la hoja sale en blanco; una imagen se ve en
+  // cualquier visor. En la hoja horizontal la imagen ya va girada, sin girarla con CSS.
+  function _croquisComoImagen(doc) {
+    Array.prototype.slice.call(doc.querySelectorAll('.plan > svg')).forEach(function (svg) {
+      var box = svg.parentNode;
+      var girado = !!(box.closest && box.closest('.plano-h'));
+      var vb = (svg.getAttribute('viewBox') || '0 0 1000 700').split(/[\s,]+/).map(Number);
+      var k = 2600 / Math.max(vb[2] || 1, vb[3] || 1);
+      var w = Math.round(vb[2] * k), h = Math.round(vb[3] * k);
+      var copia = svg.cloneNode(true);
+      copia.setAttribute('width', w);
+      copia.setAttribute('height', h);
+      copia.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      // Los estilos de la hoja para el croquis (fondo blanco, rótulos oscuros, fondo del venue en claro) van dentro
+      // de la imagen, porque una imagen no hereda el CSS de la página
+      var reglas = [];
+      Array.prototype.forEach.call(doc.styleSheets, function (ss) {
+        try {
+          Array.prototype.forEach.call(ss.cssRules, function (r) {
+            if (r.selectorText && /\.plan\s+[#.]/.test(r.selectorText)) reglas.push(r.cssText.replace(/\.plan\s+/g, ''));
+          });
+        } catch (e) { /* hoja externa sin acceso */ }
+      });
+      if (reglas.length) {
+        var st = doc.createElementNS('http://www.w3.org/2000/svg', 'style');
+        st.textContent = reglas.join('\n');
+        copia.insertBefore(st, copia.firstChild);
+      }
+      var img = new Image();
+      img.onload = function () {
+        var cv = document.createElement('canvas');
+        cv.width = girado ? h : w;
+        cv.height = girado ? w : h;
+        var ctx = cv.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, cv.width, cv.height);
+        if (girado) { ctx.translate(h, 0); ctx.rotate(Math.PI / 2); }
+        ctx.drawImage(img, 0, 0, w, h);
+        var out = doc.createElement('img');
+        out.alt = 'Croquis';
+        out.style.cssText = 'width:100%;height:100%;object-fit:contain;display:block';
+        out.src = cv.toDataURL('image/jpeg', 0.92);
+        box.replaceChild(out, svg);
+        box.classList.add('plan-img');
+      };
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(copia));
+    });
   }
 
   function _fichaTecnica(svgEl, printWindow) {
@@ -2683,6 +2734,7 @@
         ' .section { margin-top: 10px; } .section h2 { font-size: 13px; margin-bottom: 6px; }' +
         ' .plano-pagina { break-before: page; break-after: page; margin: 0; }' +
         ' .plano-h .plan-giro { height: 232mm; } .plano-h .plan { width: 232mm; height: 182mm; aspect-ratio: auto; transform-origin: 0 0; transform: translate(182mm, 0) rotate(90deg); }' +
+        ' .plano-h .plan.plan-img { width: 100%; height: 232mm; transform: none; }' +
         ' .plano-v .plan { height: 232mm; aspect-ratio: auto; }' +
         ' .plano-v .vistas-plano .plan { height: 108mm; } .vistas-3 .vista-plano .plan { height: 104mm; }' +
         ' table.grid tr.vacia td { height: 20px; }' +
@@ -3093,6 +3145,7 @@
     printWindow.document.open();
     printWindow.document.write(html);
     printWindow.document.close();
+    _croquisComoImagen(printWindow.document);
   }
 
   // ── Pantalla completa del plano ──

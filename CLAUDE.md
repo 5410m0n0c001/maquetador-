@@ -70,6 +70,7 @@ respétalos; si un evento no los cumple, avisa antes de corregirlo.
 - Montaje: UN solo montaje para todas las mesas de invitados; lo que cambia entre mesas (centro alto/bajo, menú, tipo de mesa) se anota como variación con sus números de mesa. La mesa principal va aparte.
 - Orden: datos → mesas y lugares → minuto a minuto → staff → proveedores → montaje → croquis →
   INVITADOS POR MESA (mesa principal primero) → requisición.
+- El croquis va al PDF como IMAGEN (JPEG, `_croquisComoImagen`), no como SVG: con SVG (filtros, transparencias, hoja girada) la hoja sale en blanco en visores sencillos como WhatsApp.
 - Hora de término del minuto: la escrita en la actividad "(H:MM PM – H:MM PM)"; si no hay, se deduce (en gris).
 - Planos con zonas (Rancho Los Potrillos): vista Salón solo el salón (sin puente ni cóctel), vista Cóctel aparte;
   Áreas verdes solo si hay ceremonia en el jardín.
