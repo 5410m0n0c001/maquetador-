@@ -2624,12 +2624,22 @@
     var horario = [b.hora_inicio, b.hora_cierre].filter(Boolean).map(h12).join(' – ');
 
     // ── QR al evento ──
-    var qrSvg = '';
-    if (eventUrl && window.qrcode) {
-      var qr = window.qrcode(0, 'M');
-      qr.addData(eventUrl);
+    // Con contraseña de anfitriones (data.accesos rol "cliente"), la contraseña identifica el evento: el QR lleva solo
+    // la dirección de la app (corta = QR con pocos cuadros, fácil de escanear) y abajo se escribe la contraseña.
+    // Nivel de corrección L y margen blanco de 4 módulos alrededor para que cualquier celular lo lea.
+    var qrSvg = '', qrTexto = 'Escanea para ver el evento';
+    var accesosCliente = (data.accesos || []).filter(function (a) { return a && a.rol === 'cliente' && a.clave; });
+    var qrUrl = accesosCliente.length && eventUrl ? eventUrl.split('?')[0] : eventUrl;
+    if (qrUrl && window.qrcode) {
+      var qr = window.qrcode(0, 'L');
+      qr.addData(qrUrl);
       qr.make();
-      qrSvg = qr.createSvgTag({ cellSize: 3, margin: 0, scalable: true });
+      qrSvg = qr.createSvgTag({ cellSize: 4, margin: 16, scalable: true });
+      if (accesosCliente.length) {
+        qrTexto = 'Escanea para ver el plano y el minuto a minuto' + accesosCliente.map(function (a) {
+          return '<div class="qr-clave">' + esc(a.nombre || 'Anfitriones') + ': <b>' + esc(a.clave) + '</b></div>';
+        }).join('');
+      }
     }
     var logoUrl = new URL('assets/logo-primavera.png', location.href).href;
 
@@ -2671,7 +2681,7 @@
       '.brand-sub { font-size: 9px; letter-spacing: .22em; text-transform: uppercase; color: var(--gold); }' +
       '.doc-kind { font-size: 9px; letter-spacing: .22em; text-transform: uppercase; color: var(--pink); margin-top: 2px; }' +
       '.qr { text-align: center; font-size: 8px; color: var(--gray); }' +
-      '.qr svg { width: 92px; height: 92px; display: block; margin: 0 auto 4px; }' +
+      '.qr svg { width: 112px; height: 112px; display: block; margin: 0 auto 2px; } .qr { max-width: 150px; } .qr-clave { font-size: 10px; color: var(--ink); margin-top: 2px; } .qr-clave b { font-size: 12px; letter-spacing: 1px; }' +
       '.hero { margin: 18px 0 14px; }' +
       '.hero h1 { font-size: 26px; }' +
       '.hero p { margin: 2px 0 0; color: var(--gray); }' +
@@ -2754,7 +2764,7 @@
       '.page-break { break-before: page; page-break-before: always; }' +
       // Impresión compacta: que la ficha quepa en ~3 hojas carta
       '@media print { html { background: #fff; } body { padding: 0; margin: 0; max-width: none; box-shadow: none; font-size: 9.5px; line-height: 1.35; } .toolbar { display: none; }' +
-        ' .letterhead { padding-bottom: 8px; } .brand img { width: 46px; height: 46px; } .qr svg { width: 72px; height: 72px; }' +
+        ' .letterhead { padding-bottom: 8px; } .brand img { width: 46px; height: 46px; } .qr svg { width: 100px; height: 100px; }' +
         ' .hero { margin: 8px 0 8px; } .hero h1 { font-size: 20px; } .cards { gap: 6px; margin-bottom: 10px; } .card { padding: 5px 8px; }' +
         ' .section { margin-top: 10px; } .section h2 { font-size: 13px; margin-bottom: 6px; }' +
         ' .plano-pagina { break-before: page; break-after: page; margin: 0; }' +
@@ -2778,7 +2788,7 @@
       '<div><div class="brand-name">Primavera Events Group<sup>®</sup></div>' +
       '<div class="brand-sub">primaveraeventsgroup.com</div>' +
       '<div class="doc-kind">Ficha técnica del evento' + (isPlanner ? '' : ' · versión para personal') + '</div></div></div>' +
-      (qrSvg ? '<div class="qr">' + qrSvg + 'Escanea para ver el evento</div>' : '') +
+      (qrSvg ? '<div class="qr">' + qrSvg + qrTexto + '</div>' : '') +
       '</header>';
 
     // Encabezado del evento, con su coordinador y capitán

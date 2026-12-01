@@ -69,6 +69,7 @@ respétalos; si un evento no los cumple, avisa antes de corregirlo.
 ## Ficha técnica (PDF)
 - Montaje: UN solo montaje para todas las mesas de invitados; lo que cambia entre mesas (centro alto/bajo, menú, tipo de mesa) se anota como variación con sus números de mesa. La mesa principal va aparte.
 - Montaje complementario (`montaje.complementario`): se muestra en la sección Montaje de la ficha; el planner marca cada mesa en el inspector ("Montaje: Principal / Complementario"; al marcarla copia mesa, silla y plato base de otra mesa de ese montaje); mientras ninguna mesa tenga `mesaConfig.montaje = "complementario"`, "Falta definir" pide qué mesas lo llevan y cuántas piezas (mesas, sillas de cada modelo, platos base).
+- QR del membrete: fácil de escanear (nivel L, margen blanco, ~100 px impreso). Si el evento tiene contraseña de anfitriones, el QR lleva solo la dirección de la app y debajo se escribe la contraseña (la contraseña identifica el evento).
 - Orden: datos → mesas y lugares → minuto a minuto → staff → proveedores → montaje → croquis →
   INVITADOS POR MESA (mesa principal primero) → requisición.
 - El croquis va al PDF como IMAGEN (JPEG, `_croquisComoImagen`), no como SVG: con SVG (filtros, transparencias, hoja girada) la hoja sale en blanco en visores sencillos como WhatsApp.
