@@ -2944,6 +2944,47 @@ window.Visualizer3D = (function () {
         group.add(cap);
       }
 
+    } else if (elem.type === 'cart_elotes') {
+      // Carretilla: caja de madera inclinada sobre una rueda al frente, dos patas y dos manijas atrás, llena de elotes
+      var madera = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.8 });
+      var fierro = new THREE.MeshStandardMaterial({ color: 0x27272a, metalness: 0.7, roughness: 0.35 });
+      var elote = new THREE.MeshStandardMaterial({ color: 0xf2c94c, roughness: 0.6 });
+      var hoja = new THREE.MeshStandardMaterial({ color: 0x9cbf5a, roughness: 0.8 });
+      var largo = Math.max(w, h), ancho = Math.min(w, h);
+      var carr = new THREE.Group();
+      var caja = new THREE.Group();
+      var fondo = new THREE.Mesh(new THREE.BoxGeometry(largo * 0.7, 0.04, ancho * 0.9), madera);
+      caja.add(fondo);
+      [[0, ancho * 0.45, largo * 0.7, ancho], [0, -ancho * 0.45, largo * 0.7, ancho]].forEach(function (p) {
+        var lado = new THREE.Mesh(new THREE.BoxGeometry(p[2], 0.28, 0.03), madera);
+        lado.position.set(0, 0.14, p[1]); caja.add(lado);
+      });
+      [largo * 0.35, -largo * 0.35].forEach(function (x) {
+        var tapa = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.28, ancho * 0.9), madera);
+        tapa.position.set(x, 0.14, 0); caja.add(tapa);
+      });
+      // Elotes acostados, unos sobre otros
+      for (var ei = 0; ei < 18; ei++) {
+        var fila = ei % 6, capa = Math.floor(ei / 6);
+        var e1 = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.03, largo * 0.32, 8), ei % 4 === 0 ? hoja : elote);
+        e1.rotation.z = Math.PI / 2;
+        e1.position.set((ei % 2 ? 0.1 : -0.1) * largo, 0.07 + capa * 0.06, -ancho * 0.36 + fila * ancho * 0.145);
+        caja.add(e1);
+      }
+      caja.position.set(largo * 0.05, 0.42, 0);
+      caja.rotation.z = -0.08;
+      carr.add(caja);
+      var rueda = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.08, 18), fierro);
+      rueda.rotation.x = Math.PI / 2; rueda.position.set(largo * 0.38, 0.2, 0); carr.add(rueda);
+      [ancho * 0.3, -ancho * 0.3].forEach(function (z) {
+        var manija = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, largo * 0.55, 8), fierro);
+        manija.rotation.z = Math.PI / 2 - 0.15; manija.position.set(-largo * 0.4, 0.5, z); carr.add(manija);
+        var pata = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.4, 8), fierro);
+        pata.position.set(-largo * 0.25, 0.2, z); carr.add(pata);
+      });
+      carr.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      if (h > w) carr.rotation.y = Math.PI / 2;
+      group.add(carr);
     } else if (elem.type === 'cart_esquites') {
       var cartMat = new THREE.MeshStandardMaterial({ color: colorNum, roughness: 0.5 });
       var metalMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.9, roughness: 0.1 });

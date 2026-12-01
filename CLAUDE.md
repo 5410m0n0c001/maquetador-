@@ -47,6 +47,7 @@ respétalos; si un evento no los cumple, avisa antes de corregirlo.
 - Letras gigantes del plano llevan su texto (campo `letras`, p. ej. "M&E"); en bodega solo hay E, L, O, V y XV.
   `letrasPorConfirmar` = aún no se sabe si van (queda en "Falta definir"); `letrasSinFocos` = van sin focos (no se piden focos ni extensiones).
 - Alfombra roja y chisperos salen del plano. Si un proveedor tiene servicio "Chisperos", "Falta definir" solo pregunta momento y quién los detona.
+- Carretilla de elotes (`cart_elotes`): estación de snacks del plano; no hay en bodega, no va en la requisición.
 - Mesa de fotógrafos (`table_photographers`): la llevan los fotógrafos; solo va en el croquis (no cuenta lugares ni va en la requisición).
 - Back: `porteria` del elemento ("negra" | "dorada") define la portería en requisición y 3D; sin ella queda "elegir uno".
 - "Falta definir" (en la requisición y en la ficha) se recalcula al momento: menú, back, copas (sobre todo si hay brindis),

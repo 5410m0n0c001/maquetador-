@@ -1234,6 +1234,20 @@ window.ELEMENTS_CATALOG = [
     planoOnly: false
   },
   {
+    type: 'cart_elotes',
+    name: 'Carretilla de elotes',
+    category: 'proveedores',
+    icon: 'fa-wheelbarrow',
+    defaultW: 1.6,
+    defaultH: 0.8,
+    shape: 'rect',
+    color: '#ca8a04',
+    defaultChairs: 0,
+    description: 'Carretilla con elotes (estación de snacks).',
+    layer: 'proveedores',
+    planoOnly: false
+  },
+  {
     type: 'vendor_generic',
     name: 'Proveedor Genérico',
     category: 'proveedores',
