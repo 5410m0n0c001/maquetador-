@@ -76,6 +76,23 @@
   }
 
   // Relación de invitados por mesa (para el perfil del cliente: por si no logra verlos tocando las mesas en 3D)
+  // Lo que el anfitrión tiene que afinar: lugares del plano contra invitados confirmados (automático) y las notas
+  // que el planner deja para él en data.pendientesAnfitrion
+  function pendientesAnfitrionHtml() {
+    var ev = evento();
+    if (!ev) return '';
+    var lista = [];
+    var inv = parseInt((ev.data.brief || {}).invitados, 10) || 0;
+    if (inv && window.PEGCalculo && window.App) {
+      var L = window.PEGCalculo.lugares(window.App.getLayout().elements, inv);
+      if (L.total !== inv) lista.push('El croquis tiene ' + L.total + ' lugares y son ' + inv + ' invitados confirmados: ' +
+        (L.total > inv ? 'sobran ' + (L.total - inv) : 'faltan ' + (inv - L.total)) + ' lugar' + (Math.abs(L.total - inv) === 1 ? '' : 'es') + '.');
+    }
+    (ev.data.pendientesAnfitrion || []).forEach(function (p) { if (p) lista.push(p); });
+    if (!lista.length) return '';
+    return '<div class="dj-pendientes"><b><i class="fa-solid fa-circle-exclamation"></i> Falta definir</b><ul>' +
+      lista.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></div>';
+  }
   function invitadosHtml() {
     var st = window.App.getLayout();
     var mesas = st.elements.filter(function (e) { return e.mesaConfig && (e.mesaConfig.invitados || []).length; });
@@ -98,7 +115,7 @@
     m.innerHTML = '<div class="venue-picker dj-minuto">' +
       '<div class="venue-picker-head"><h2>' + (_rol === 'cliente' ? 'Croquis, invitados y minuto a minuto' : 'Croquis y minuto a minuto') + '</h2><button class="venue-picker-close" title="Cerrar"><i class="fa-solid fa-xmark"></i></button></div>' +
       '<div class="dj-croquis">' + croquisSVG(860, 620) + '</div>' +
-      (_rol === 'cliente' ? invitadosHtml() : '') +
+      (_rol === 'cliente' ? pendientesAnfitrionHtml() + invitadosHtml() : '') +
       '<p>' + esc((evento() || {}).nombre || '') + '. En rosa, los momentos en que el DJ pone o acompaña la música.</p>' +
       '<table class="dj-tabla"><thead><tr><th>Inicia</th><th>Termina</th><th>Actividad</th><th>Responsable</th></tr></thead><tbody>' +
       filas.map(function (f) {

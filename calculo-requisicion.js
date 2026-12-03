@@ -329,7 +329,9 @@
     // Chisperos colocados en el plano
     var chisperos = deTipo(/^sparklers$/).length;
     var provChisp = (d.proveedores || []).find(function (p) { return /chispero/.test(norm((p.servicio || '') + ' ' + (p.servicioOtro || ''))); });
-    if (chisperos) pendientes.push('Chisperos: ' + chisperos + ' en el plano; ' + (provChisp ? 'los proporciona ' + provChisp.nombre + '; confirmar' : 'confirmar proveedor,') + (/chispero/.test(norm((d.minuto || []).map(function (m) { return m.actividad; }).join(' '))) ? ' quién los detona (el momento ya está en el minuto a minuto).' : ' en qué momento se detonan y quién los detona.'));
+    var minutoChisp = norm((d.minuto || []).map(function (m) { return m.actividad + ' ' + (m.responsable || ''); }).join(' '));
+    // Si el minuto ya dice quién los detona ("detona …"), no queda nada pendiente de los chisperos
+    if (chisperos && !(/chispero/.test(minutoChisp) && /detona/.test(minutoChisp))) pendientes.push('Chisperos: ' + chisperos + ' en el plano; ' + (provChisp ? 'los proporciona ' + provChisp.nombre + '; confirmar' : 'confirmar proveedor,') + (/chispero/.test(norm((d.minuto || []).map(function (m) { return m.actividad; }).join(' '))) ? ' quién los detona (el momento ya está en el minuto a minuto).' : ' en qué momento se detonan y quién los detona.'));
     // Periqueras: cada una con su sombrilla; definir cuántas de madera y cuántas de metal
     var nPeri = L.coctel.filter(function (e) { return e.type !== 'lounge_set'; }).length;
     if (nPeri) {
@@ -401,6 +403,8 @@
     }
     var conLista = L.banquete.some(function (e) { return e.mesaConfig && e.mesaConfig.invitados && e.mesaConfig.invitados.length; });
     if (invitados && !conLista) pendientes.push('Falta definir cuántas sillas va en cada mesa: depende de la lista de invitados.');
+    // Lo que el anfitrión tiene que afinar (también lo ve en su minuto a minuto)
+    (d.pendientesAnfitrion || []).forEach(function (p) { if (p) pendientes.push('Con el anfitrión: ' + p); });
     if (copasSinReparto) pendientes.push('Copas: hay mesas con dos copas sin reparto definido; se calculó mitad y mitad (una copa por lugar). Indica en la mesa cuántos lugares llevan la copa 1.');
     return { items: items, pendientes: pendientes, lugares: L };
   }

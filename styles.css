@@ -2506,3 +2506,6 @@ body.modo-vista .hint-mesas { bottom: 72px; }
 .vale-rep-suma { color: #94a3b8; }
 .vale-rep-suma.cuadra { color: #86efac; } .vale-rep-suma.no-cuadra { color: #fda4af; }
 .vale-reparto .vale-rep-ok { padding: 4px 10px; font-size: 12px; }
+.dj-pendientes { border: 1px solid #C9A96E; background: rgba(201, 169, 110, 0.12); border-radius: 10px; padding: 10px 14px; margin: 10px 0; }
+.dj-pendientes ul { margin: 6px 0 0 18px; padding: 0; }
+.dj-pendientes li { margin: 3px 0; }
