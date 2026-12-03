@@ -399,7 +399,9 @@
   // El evento está asignado al capitán si el Staff lo registra como Capitán o Coordinador
   function asignadoA(staff, nombre) {
     return (Array.isArray(staff) ? staff : []).some(function (p) {
-      return (p.rol === 'Capitán' || p.rol === 'Coordinador') && normNombre(p.nombre) === normNombre(nombre);
+      // El nombre completo en Staff (p. ej. "Cristian Góngora") también cuenta para la sesión "Cristian"
+      var a = normNombre(p.nombre), b = normNombre(nombre);
+      return (p.rol === 'Capitán' || p.rol === 'Coordinador') && (a === b || a.indexOf(b + ' ') === 0);
     });
   }
   // Con sesión de capitán solo se edita el evento asignado; los demás quedan en solo lectura
