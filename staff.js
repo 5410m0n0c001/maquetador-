@@ -16,6 +16,8 @@
     'Servicios generales': 'Baños, barrer y limpieza durante el evento.'
   };
   var PLURAL = { 'Coordinador': 'Coordinadores', 'Capitán': 'Capitanes', 'Mesero': 'Meseros', 'Chofer': 'Choferes', 'Otro': 'Otros' };
+  var MAX_MESAS_MESERO = 6;
+  var MAX_MESEROS_MESA = 2; // partners: hasta 2 meseros pueden compartir las mismas mesas
   var _modal = null;
 
   function PE() { return window.PEGEventos; }
@@ -38,7 +40,11 @@
 
   // Mesas numeradas del croquis
   function mesasDelPlano() {
-    var layout = window.App && window.App.getLayout ? window.App.getLayout() : { elements: [] };
+    var layout = window.App && window.App.getLayout ? window.App.getLayout() : null;
+    if (!layout || !(layout.elements || []).length) {
+      var ev = evento();
+      layout = (ev && ev.data && ev.data.layout) || { elements: [] };
+    }
     var nums = (layout.elements || []).map(function (e) { return e.mesaConfig && parseInt(e.mesaConfig.mesaNum, 10); })
       .filter(function (n) { return n > 0; });
     return nums.filter(function (n, i) { return nums.indexOf(n) === i; }).sort(function (a, b) { return a - b; });
@@ -109,10 +115,18 @@
 
   function pintar() {
     if (!_modal || !_modal.isConnected) return;
+    var scrollModal = _modal.querySelector('.staff-modal') ? _modal.querySelector('.staff-modal').scrollTop : 0;
+    var scrollLista = _modal.querySelector('.staff-lista') ? _modal.querySelector('.staff-lista').scrollTop : 0;
     var lista = staff(), editar = esPlanner(), mesas = mesasDelPlano();
-    var asignadas = {};
-    lista.forEach(function (p) { (p.mesas || []).forEach(function (n) { asignadas[n] = true; }); });
-    var libres = mesas.filter(function (n) { return !asignadas[n]; });
+    var asignadas = {}, meserosEnMesa = {};
+    lista.forEach(function (p) {
+      var nom = p.nombre || p.rol;
+      (p.mesas || []).forEach(function (n) {
+        (asignadas[n] = asignadas[n] || []).push(nom);
+        if (p.rol === 'Mesero') (meserosEnMesa[n] = meserosEnMesa[n] || []).push(nom);
+      });
+    });
+    var libres = mesas.filter(function (n) { return !(asignadas[n] && asignadas[n].length); });
     var sinCoord = lista.length && !lista.some(function (p) { return p.rol === 'Coordinador' || p.rol === 'Capitán'; });
 
     var filas = lista.map(function (p, i) {
@@ -120,6 +134,8 @@
         return '<tr><td><b>' + esc(p.rol) + '</b></td><td>' + esc(p.nombre) + '</td><td>' + (p.telefono ? '<a href="tel:' + esc(p.telefono) + '">' + esc(p.telefono) + '</a>' : '') + '</td>' +
           '<td>' + esc(rangos(p.mesas)) + '</td><td>' + esc(p.radio) + '</td></tr>';
       }
+      var esMesero = p.rol === 'Mesero';
+      var cantMesas = (p.mesas || []).length;
       return '<div class="staff-persona" data-i="' + i + '">' +
         '<div class="staff-datos">' +
           '<select class="form-input" data-k="rol" title="' + esc(AYUDA_ROL[p.rol] || '') + '">' + ROLES.concat(ROLES.indexOf(p.rol) < 0 && p.rol ? [p.rol] : []).map(function (r) { return '<option' + (p.rol === r ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select>' +
@@ -129,10 +145,21 @@
           '<button type="button" class="btn-icon-sm staff-quitar" title="Quitar"><i class="fa-solid fa-xmark"></i></button>' +
         '</div>' +
         (AYUDA_ROL[p.rol] ? '<div class="staff-ayuda">' + esc(AYUDA_ROL[p.rol]) + '</div>' : '') +
-        (mesas.length && (p.rol === 'Mesero' || p.rol === 'Capitán' || (p.mesas || []).length) ? '<div class="staff-mesas"><span>Mesas que atiende:</span>' + mesas.map(function (n) {
+        (mesas.length && (esMesero || p.rol === 'Capitán' || cantMesas) ? '<div class="staff-mesas"><span>' + (esMesero ? 'Mesas que atiende (' + cantMesas + '/' + MAX_MESAS_MESERO + '):' : 'Mesas que atiende:') + '</span>' + mesas.map(function (n) {
           var mia = (p.mesas || []).indexOf(n) > -1;
-          var otro = !mia && asignadas[n];
-          return '<button type="button" class="staff-mesa' + (mia ? ' mia' : '') + (otro ? ' otra' : '') + '" data-n="' + n + '" title="' + (otro ? 'Ya la tiene otra persona' : 'Mesa ' + n) + '">' + n + '</button>';
+          var meserosAqui = meserosEnMesa[n] || [];
+          var otrosMeseros = meserosAqui.length - (mia && esMesero ? 1 : 0);
+          var quienes = asignadas[n] || [];
+          var llena = !mia && esMesero && otrosMeseros >= MAX_MESEROS_MESA;
+          var partner = mia && esMesero && otrosMeseros >= 1;
+          var conUno = !mia && !llena && (esMesero ? otrosMeseros > 0 : quienes.length > 0);
+          var cls = 'staff-mesa' + (mia ? ' mia' + (partner ? ' partner' : '') : llena ? ' otra' : conUno ? ' con-partner' : '');
+          var tit = partner ? 'Mesa ' + n + ' · partners: ' + meserosAqui.join(' y ')
+            : mia ? 'Mesa ' + n + ' (asignada)'
+            : llena ? 'Mesa ' + n + ' ya tiene ' + MAX_MESEROS_MESA + ' meseros: ' + meserosAqui.join(' y ')
+            : conUno ? 'Mesa ' + n + ' (la atiende ' + quienes.join(' y ') + ' · clic para asignar como partner)'
+            : 'Mesa ' + n;
+          return '<button type="button" class="' + cls + '" data-n="' + n + '" title="' + esc(tit) + '">' + n + '</button>';
         }).join('') + '</div>' : '') +
       '</div>';
     });
@@ -147,11 +174,10 @@
       }).join('');
     } else filas = filas.join('');
 
-    // Qué mesa tiene quién (las que no tienen mesero se marcan)
-    var quienMesa = {};
-    lista.forEach(function (p) { (p.mesas || []).forEach(function (n) { quienMesa[n] = p.nombre || p.rol; }); });
+    // Qué mesa tiene quién (muestra partners juntos; las que no tienen mesero se marcan)
     var resumenMesas = mesas.length && editar ? '<div class="staff-resumen-mesas"><b>Mesas y quién las atiende</b><div>' + mesas.map(function (n) {
-      return '<span class="' + (quienMesa[n] ? '' : 'libre') + '">Mesa ' + n + ' · ' + esc(quienMesa[n] || 'sin mesero') + '</span>';
+      var quienes = asignadas[n] && asignadas[n].length ? asignadas[n].join(' y ') : '';
+      return '<span class="' + (quienes ? '' : 'libre') + '">Mesa ' + n + ' · ' + esc(quienes || 'sin mesero') + '</span>';
     }).join('') + '</div></div>' : '';
 
     var capitanes = PE() && PE().capitanes ? PE().capitanes() : [];
@@ -164,7 +190,7 @@
       (lista.length && libres.length ? '<p class="minuto-aviso"><i class="fa-solid fa-triangle-exclamation"></i> Mesas sin mesero: ' + esc(rangos(libres)) + '</p>' : '') +
       (!mesas.length ? '<p class="vale-sub">El croquis no tiene mesas numeradas: cuando las tenga, aquí podrás asignarlas.</p>' : '') +
       (editar ? '<p class="staff-como"><i class="fa-solid fa-circle-info"></i> Agrega una persona a la vez con su puesto. A cada mesero o capitán toca las <b>mesas que atiende</b>: ' +
-        'una persona puede atender <b>varias mesas</b>, y cada mesa la atiende <b>una sola persona</b> (si se la das a otro, se le quita al anterior).</p>' : '') +
+        'cada mesero puede atender <b>hasta ' + MAX_MESAS_MESERO + ' mesas</b>, y hasta <b>' + MAX_MESEROS_MESA + ' meseros (partners)</b> pueden compartir las mismas mesas.</p>' : '') +
       '<div class="vale-acciones">' +
         (editar ? ['Mesero', 'Barra', 'Capitán', 'Coordinador'].map(function (r) {
           return '<button type="button" class="event-btn staff-agregar" data-rol="' + r + '"><i class="fa-solid fa-user-plus"></i> ' + r + '</button>';
@@ -179,6 +205,9 @@
           }).join('') + '</tbody></table></div>' : '')) +
       '</div>';
 
+    var mModal = _modal.querySelector('.staff-modal'), mLista = _modal.querySelector('.staff-lista');
+    if (mModal && scrollModal) mModal.scrollTop = scrollModal;
+    if (mLista && scrollLista) mLista.scrollTop = scrollLista;
     _modal.querySelector('.venue-picker-close').onclick = cerrar;
     _modal.querySelector('#staff-imprimir').onclick = imprimir;
     if (!editar) return;
@@ -192,14 +221,22 @@
       };
     });
     var ta = _modal.querySelector('#staff-asignacion');
-    if (ta) ta.onchange = function () { evento().data.asignacionEspecial = ta.value.trim(); guardar(); };
+    if (ta) ta.oninput = ta.onchange = function () { evento().data.asignacionEspecial = ta.value.trim(); guardar(); };
     var ex = _modal.querySelector('#staff-excel');
     if (ex) ex.onchange = function () { evento().data.excelInvitados = ex.value.trim(); guardar(); if (PE().refrescarBarra) PE().refrescarBarra(); pintar(); };
     _modal.querySelector('[data-guardar]').onclick = function () { if (PE() && PE().guardarAhora) PE().guardarAhora(); };
     Array.prototype.forEach.call(_modal.querySelectorAll('.staff-persona'), function (fila) {
       var p = lista[parseInt(fila.getAttribute('data-i'), 10)];
       Array.prototype.forEach.call(fila.querySelectorAll('[data-k]'), function (el) {
-        el.onchange = function () { p[el.getAttribute('data-k')] = el.value; guardar(); if (el.getAttribute('data-k') === 'rol') pintar(); };
+        var k = el.getAttribute('data-k');
+        if (el.tagName !== 'SELECT') {
+          el.oninput = function () { p[k] = el.value; guardar(); };
+        }
+        el.onchange = function () {
+          p[k] = el.value;
+          guardar();
+          if (k === 'rol' || (k === 'nombre' && p.mesas && p.mesas.length)) pintar();
+        };
       });
       fila.querySelector('.staff-quitar').onclick = function () {
         if (p.nombre && !confirm('¿Quitar a ' + p.nombre + '?')) return;
@@ -214,8 +251,17 @@
           var k = p.mesas.indexOf(n);
           if (k > -1) p.mesas.splice(k, 1);
           else {
-            // Una mesa la atiende una sola persona: se le quita a quien la tenía
-            lista.forEach(function (o) { if (o !== p && o.mesas) o.mesas = o.mesas.filter(function (x) { return x !== n; }); });
+            if (p.rol === 'Mesero') {
+              if (p.mesas.length >= MAX_MESAS_MESERO) {
+                toast('Un mesero puede tener máximo ' + MAX_MESAS_MESERO + ' mesas asignadas.', 'warning');
+                return;
+              }
+              var otros = lista.filter(function (o) { return o !== p && o.rol === 'Mesero' && o.mesas && o.mesas.indexOf(n) > -1; }).length;
+              if (otros >= MAX_MESEROS_MESA) {
+                toast('La mesa ' + n + ' ya tiene ' + MAX_MESEROS_MESA + ' meseros asignados (partners). Quítasela a uno primero.', 'warning');
+                return;
+              }
+            }
             p.mesas.push(n);
           }
           guardar();

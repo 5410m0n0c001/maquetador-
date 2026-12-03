@@ -2311,6 +2311,8 @@ body.sin-eleccion { background: radial-gradient(circle at 30% 20%, #2a1f24 0%, #
 .staff-mesas { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; font-size: 11px; color: #94a3b8; }
 .staff-mesa { min-width: 30px; padding: 3px 6px; border-radius: 6px; border: 1px solid rgba(201, 169, 110, 0.3); background: transparent; color: #e2e8f0; cursor: pointer; font: 11px Poppins, sans-serif; }
 .staff-mesa.mia { background: #F65C7A; border-color: #F65C7A; color: #fff; }
+.staff-mesa.mia.partner { box-shadow: 0 0 0 1.5px #C9A96E; }
+.staff-mesa.con-partner { border-color: #C9A96E; color: #f5e6c8; background: rgba(201, 169, 110, 0.16); }
 .staff-mesa.otra { opacity: 0.35; }
 @media (max-width: 768px) {
   .staff-datos { grid-template-columns: 1fr 1fr 32px; grid-template-areas: "rol nom x" "tel rad rad"; }

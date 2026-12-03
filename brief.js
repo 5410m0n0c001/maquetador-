@@ -363,7 +363,7 @@
       btn.innerHTML = _isPlanner
         ? '<i class="fa-solid fa-unlock"></i> <b>' + (_capitan ? 'Capitán: ' + esc(_capitan) : 'Modo planner') + '</b>'
         : '<i class="fa-solid fa-lock"></i> <b>' + (_dj ? 'DJ · solo ver' : _capitan ? 'Capitán: ' + esc(_capitan) + ' · solo ver' : 'Solo lectura') + '</b>';
-      btn.title = _isPlanner ? 'Modo planner activo (clic para salir)' : 'Solo lectura: clic para entrar como planner';
+      btn.title = _isPlanner ? (_capitan ? 'Sesión de capitán activa (clic para salir)' : 'Modo planner activo (clic para salir)') : 'Solo lectura: clic para entrar como planner o capitán';
       btn.classList.toggle('active', _isPlanner);
     }
     updateEventBar();
@@ -398,10 +398,14 @@
   }
   // El evento está asignado al capitán si el Staff lo registra como Capitán o Coordinador
   function asignadoA(staff, nombre) {
+    var b = normNombre(nombre);
+    if (!b) return false;
     return (Array.isArray(staff) ? staff : []).some(function (p) {
-      // El nombre completo en Staff (p. ej. "Cristian Góngora") también cuenta para la sesión "Cristian"
-      var a = normNombre(p.nombre), b = normNombre(nombre);
-      return (p.rol === 'Capitán' || p.rol === 'Coordinador') && (a === b || a.indexOf(b + ' ') === 0);
+      // Acepta variantes de rol (Capitán / Capitan / Capitán de meseros / Coordinador / Coordinadora)
+      // y nombre completo o primer nombre (p. ej. "Cristian Góngora" ↔ "Cristian", "Isis" ↔ "Isis Uribe")
+      var rol = normNombre(p.rol), a = normNombre(p.nombre);
+      if (!a || !/^(capitan|coordinador)/.test(rol)) return false;
+      return a === b || a.indexOf(b + ' ') === 0 || (a.length >= 3 && b.indexOf(a + ' ') === 0);
     });
   }
   // Con sesión de capitán solo se edita el evento asignado; los demás quedan en solo lectura
@@ -446,7 +450,7 @@
     };
     gate.querySelector('form').onsubmit = function (e) {
       e.preventDefault();
-      var pwd = input.value;
+      var pwd = String(input.value || '').trim();
       var cap = CAPITANES.find(function (c) { return c.clave === pwd; });
       if (pwd === PLANNER_PASSWORD) { _capitan = null; }
       else if (cap) { _capitan = cap.nombre; }
@@ -492,6 +496,7 @@
   function entrar(next, soloPlanner) {
     var pwd = prompt(soloPlanner ? 'Contraseña de planner:' : 'Contraseña de planner o de capitán:');
     if (pwd === null) return;
+    pwd = String(pwd).trim();
     if (pwd === PLANNER_PASSWORD) {
       _capitan = null;
       _isPlanner = true;
@@ -549,7 +554,8 @@
     guardarPendiente();
     _event = null;
     _lastLayoutJson = '';
-    updateEventBar();
+    if (_capitan) { ajustarPermisoCapitan(); applyMode(); }
+    else updateEventBar();
   }
 
   // Qué se perdería del plano guardado si se guarda el actual (cambio de salón o terreno, muchos elementos
@@ -877,7 +883,7 @@
   function urlExcelInvitados() {
     if (!_event || esBodega() || _cliente || _dj || !(_isPlanner || _capitan)) return '';
     var u = String(_event.data.excelInvitados || '').trim();
-    return /^https?:///i.test(u) ? u : '';
+    return /^https?:\/\//i.test(u) ? u : '';
   }
 
   function updateEventBar() {
@@ -961,11 +967,14 @@
       '<div class="venue-picker">' +
         '<div class="venue-picker-head"><h2>' + esc(_event.nombre) + '</h2></div>' +
         '<p>' + (fecha ? esc(fecha.charAt(0).toUpperCase() + fecha.slice(1)) + ' · ' : '') +
-          (_isPlanner ? (_capitan ? 'Sesión de capitán: <strong>' + esc(_capitan) + '</strong>' : 'Sesión de <strong>planner</strong>') : 'Estás en <strong>solo lectura</strong>') + '. ¿Qué quieres hacer?</p>' +
+          (_isPlanner ? (_capitan ? 'Sesión de capitán: <strong>' + esc(_capitan) + '</strong> (edición habilitada)' : 'Sesión de <strong>planner</strong>') : 'Estás en <strong>solo lectura</strong>') + '. ¿Qué quieres hacer?</p>' +
         (b.wifi_red || b.wifi_clave ? '<p class="wifi-aviso"><i class="fa-solid fa-wifi"></i> Wi-Fi para invitados: <strong>' + esc(b.wifi_red || '') + '</strong>' + (b.wifi_clave ? ' · Contraseña: <strong>' + esc(b.wifi_clave) + '</strong>' : '') + '</p>' : '') +
         '<div class="venue-grid">' +
-          '<button class="venue-card" data-w="brief"><i class="fa-solid fa-clipboard-list"></i><strong>Ver el brief</strong><span>Datos del evento, minuto a minuto y fotos del montaje.</span></button>' +
-          '<button class="venue-card" data-w="plano"><i class="fa-solid fa-map-location-dot"></i><strong>Ver el plano</strong><span>Distribución del salón en 2D y 3D.</span></button>' +
+          (_isPlanner && !esBodega() ? '<button class="venue-card" data-w="staff"><i class="fa-solid fa-user-tie"></i><strong>Staff y mesas</strong><span>Agrega meseros, asigna qué mesas atiende cada uno y revisa radios.</span></button>' : '') +
+          '<button class="venue-card" data-w="brief"><i class="fa-solid fa-clipboard-list"></i><strong>' + (_isPlanner ? 'Brief y minuto a minuto' : 'Ver el brief') + '</strong><span>' + (_isPlanner ? 'Ver y editar datos del evento, minuto a minuto y fotos del montaje.' : 'Datos del evento, minuto a minuto y fotos del montaje.') + '</span></button>' +
+          '<button class="venue-card" data-w="plano"><i class="fa-solid fa-map-location-dot"></i><strong>' + (_isPlanner ? 'Plano (2D y 3D)' : 'Ver el plano') + '</strong><span>' + (_isPlanner ? 'Ver y editar la distribución del salón en 2D y 3D.' : 'Distribución del salón en 2D y 3D.') + '</span></button>' +
+          (_isPlanner && !esBodega() ? '<button class="venue-card" data-w="coord"><i class="fa-solid fa-clipboard-user"></i><strong>Coordinación</strong><span>Uniforme, revisión del equipo, resguardo, gastos y bitácora.</span></button>' : '') +
+          (_isPlanner && !esBodega() ? '<button class="venue-card" data-w="vale"><i class="fa-solid fa-clipboard-check"></i><strong>Requisición</strong><span>Lista de material y vale de salida.</span></button>' : '') +
           (_isPlanner ? '' : '<button class="venue-card" data-w="editar"><i class="fa-solid fa-unlock"></i><strong>Editar (planner o capitán)</strong><span>Pide la contraseña de planner o de capitán.</span></button>') +
           '<button class="venue-card venue-card-empty" data-w="inicio"><i class="fa-solid fa-house"></i><strong>Ir al inicio</strong><span>' + (_capitan ? 'Ver tus eventos asignados.' : 'Crear otro evento o abrir uno guardado.') + '</span></button>' +
         '</div>' +
@@ -977,10 +986,13 @@
       btn.onclick = function () {
         var w = btn.getAttribute('data-w');
         if (w === 'inicio') { close(); soltarEvento(); history.replaceState(null, '', location.pathname); openStartChooser(); return; }
-        if (w === 'editar') { ensurePlanner(function () { close(); yaEligio(); openPanel(); }); return; }
+        if (w === 'editar') { ensurePlanner(function () { close(); yaEligio(); if (_capitan) openEventWelcome(); else openPanel(); }); return; }
         close();
         yaEligio();
         if (w === 'brief') openPanel();
+        else if (w === 'staff' && window.PEGStaff) window.PEGStaff.abrir();
+        else if (w === 'coord' && window.PEGCoordinacion) window.PEGCoordinacion.abrir();
+        else if (w === 'vale' && window.PEGVale) window.PEGVale.abrir();
       };
     });
   }
@@ -1111,8 +1123,8 @@
             '<span>' + (evBodega ? 'Bodega' : esc(fecha) + (detalle ? ' · ' + esc(detalle) : '')) + '</span>' +
             (salon ? '<span class="evento-salon"><i class="fa-solid fa-location-dot"></i> ' + esc(salon) + '</span>' : '') +
             '<small>Editado ' + esc(new Date(ev.updated_at).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' })) + '</small>';
-          // El planner va directo al brief; los demás ven la bienvenida (brief, plano o editar)
-          card.onclick = function () { closeModals(); yaEligio(); goToEvent(ev.id, function () { if (evBodega) return; if (_isPlanner) openPanel(); else openEventWelcome(); }); };
+          // El planner va directo al brief; capitanes y demás ven la bienvenida (Staff, brief, plano, coordinación…)
+          card.onclick = function () { closeModals(); yaEligio(); goToEvent(ev.id, function () { if (evBodega) return; if (_isPlanner && !_capitan) openPanel(); else openEventWelcome(); }); };
           grid.appendChild(card);
         });
         var cuenta = $('events-cuenta'), buscar = $('events-buscar');
@@ -1742,6 +1754,7 @@
           '<h2>' + esc(_event.nombre) + '</h2></div>' +
           '<div class="brief-head-actions">' +
             (ro ? '<span class="brief-ro"><i class="fa-solid fa-eye"></i> Solo lectura</span>' : '') +
+            (!esBodega() && (_isPlanner || (Array.isArray(d.staff) && d.staff.length)) ? '<button type="button" class="btn-ghost" id="brief-staff" title="Staff del evento: meseros, mesas y radios"><i class="fa-solid fa-user-tie"></i> Staff</button>' : '') +
             '<button type="button" class="btn-ghost" id="brief-share"><i class="fa-solid fa-share-nodes"></i> Compartir</button>' +
             '<button type="button" class="btn-ghost" id="brief-pdf"><i class="fa-solid fa-file-pdf"></i> Ficha PDF</button>' +
             (ro ? '' : '<button type="button" class="btn-ghost btn-guardar" id="brief-guardar" title="Guarda los cambios en la base de datos"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>') +
@@ -1814,6 +1827,7 @@
   function wirePanel() {
     var d = _event.data;
     $('brief-close').onclick = closePanel;
+    if ($('brief-staff')) $('brief-staff').onclick = function () { closePanel(); if (window.PEGStaff) window.PEGStaff.abrir(); };
     if ($('brief-guardar')) $('brief-guardar').onclick = guardarAhora;
     $('brief-share').onclick = shareEvent;
     $('brief-pdf').onclick = function () { if (window.App && window.App.exportPDF) window.App.exportPDF(); };

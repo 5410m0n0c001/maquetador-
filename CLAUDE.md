@@ -93,7 +93,7 @@ respétalos; si un evento no los cumple, avisa antes de corregirlo.
 - Croquis del salón con la cabina marcada ("AQUÍ VA EL DJ") + minuto a minuto con sus momentos en rosa.
 
 ## Perfiles
-- Planner: todo. Capitán: solo sus eventos asignados (Staff como Capitán o Coordinador; el nombre completo, p. ej. "Cristian Góngora", también cuenta para su sesión "Cristian"). Perfiles de SOLO VER (dj.js, sin ningún otro botón): DJ y
+- Planner: todo. Capitán: solo sus eventos asignados (Staff como Capitán o Coordinador, incluyendo variantes sin acento y nombre completo o primer nombre, p. ej. "Cristian Góngora" ↔ "Cristian" e "Isis" ↔ "Isis Uribe"), con acceso directo y edición en Staff (meseros y mesas), Brief, Requisición, Coordinación y plano (sin información sensible ni creación/borrado masivo). Perfiles de SOLO VER (dj.js, sin ningún otro botón): DJ y
   anfitrión (p. ej. las mamás). LA CONTRASEÑA IDENTIFICA EL EVENTO, no la URL: cada evento guarda sus accesos en
   `data.accesos = [{ rol: "dj" | "cliente" | "mesero", nombre, clave }]`. Con un solo evento entra directo; con varios ve la lista
   de SOLO esos (como los capitanes). Dos opciones: "Plano en 3D" (pantalla completa, con Todo/Salón/Cóctel/Áreas verdes)
@@ -102,6 +102,7 @@ respétalos; si un evento no los cumple, avisa antes de corregirlo.
 - Chisperos: si el minuto a minuto dice quién los detona ("los detona el DJ …"), ya no quedan en "Falta definir".
 - Excel de invitados por mesa (`data.excelInvitados`, enlace para compartir de OneDrive que el planner pega en Staff): botón "Excel invitados" en la barra del evento, en el panel de Staff y en la ficha técnica (vista previa y PDF). Solo planner y capitán/coordinador; nunca meseros, anfitriones, DJ ni solo lectura. Rutas locales (C:…) no sirven: tiene que ser enlace https.
 - Asignación especial del planner para el capitán (`data.asignacionEspecial`): el planner la escribe en Staff; el capitán la lee en Staff, en la hoja de staff impresa y en la sección Staff de la ficha.
+- Staff — asignación de mesas a meseros: cada mesero puede atender varias mesas (máximo 6) y hasta 2 meseros pueden compartir las mismas mesas (modalidad partners); el resumen de mesas muestra ambos nombres.
 - Perfil MESEROS (`accesos` rol "mesero"): solo ver, como el anfitrión (Plano en 3D y Minuto a minuto), pero su minuto a minuto muestra croquis, MONTAJE (con la asignación especial del planner y fotos), MENÚ (tiempos, horas, notas y fotos), acomodo de las mesas y el minuto a minuto; sin los pendientes del anfitrión.
 - Croquis del minuto a minuto (anfitrión, meseros, DJ): a todo el ancho, encuadrado a lo que hay en el plano (vista Salón si existe; sin estacionamiento, calle, jardines ni alberca en el encuadre) y GIRADO 90° si queda más alto que ancho, con los textos derechos.
 - Contraseñas automáticas (`asegurarAccesos` en brief.js, al abrir el evento como planner; solo agrega las que faltan, nunca cambia las existentes):
