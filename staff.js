@@ -96,6 +96,15 @@
       return esc(nombre[a.rol] || a.rol) + ': <b>' + esc(a.clave) + '</b>' + (a.rol === 'dj' && a.nombre ? ' (' + esc(a.nombre) + ')' : '');
     }).join(' · ') + '</p>' : '<p>Todavía no tiene. Se crean solas al abrir el evento cuando ya tiene festejados y DJ.</p>') + '</div>';
   }
+  // Excel de invitados por mesa (data.excelInvitados): el planner pega el enlace de OneDrive; planner y capitán lo abren
+  function excelHtml(editar) {
+    var url = PE() && PE().excelInvitados ? PE().excelInvitados() : '';
+    var btn = url ? '<a class="event-btn active" href="' + esc(url) + '" target="_blank" rel="noopener"><i class="fa-solid fa-file-excel"></i> Abrir Excel de invitados por mesa</a>' : '';
+    if (editar && !(PE() && PE().capitan && PE().capitan())) return '<div class="staff-asignacion"><b><i class="fa-solid fa-file-excel"></i> Excel de invitados por mesa</b>' +
+      '<input class="form-input" id="staff-excel" type="url" placeholder="Pega aquí el enlace para compartir de OneDrive" value="' + esc(evento().data.excelInvitados || '') + '">' +
+      (btn ? '<p>' + btn + '</p>' : '') + '<p class="vale-sub">Lo ven el planner y el capitán (también en la ficha técnica); meseros y anfitriones no.</p></div>';
+    return btn ? '<div class="staff-asignacion"><b><i class="fa-solid fa-file-excel"></i> Excel de invitados por mesa</b><p>' + btn + '</p></div>' : '';
+  }
   function cerrar() { if (_modal) _modal.remove(); if (PE() && PE().guardarPendiente) PE().guardarPendiente(); }
 
   function pintar() {
@@ -162,7 +171,7 @@
         }).join('') + '<button type="button" class="event-btn staff-agregar" data-rol="Otro"><i class="fa-solid fa-user-plus"></i> Otro puesto</button>' + '<button type="button" class="event-btn btn-guardar" data-guardar="1" title="Guarda los cambios en la base de datos"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>' : '') +
         '<button type="button" class="event-btn active" id="staff-imprimir"><i class="fa-solid fa-print"></i> Imprimir hoja de staff</button>' +
       '</div>' +
-      asignacionHtml(editar) + accesosHtml(editar) +
+      asignacionHtml(editar) + excelHtml(editar) + accesosHtml(editar) +
       resumenMesas +
       (editar ? '<div class="staff-lista">' + filas + '</div>'
         : (lista.length ? '<div class="vale-lista"><table><thead><tr><th>Rol</th><th>Nombre</th><th>Teléfono</th><th>Mesas</th><th>Radio</th></tr></thead><tbody>' + porRol(lista).map(function (p) {
@@ -184,6 +193,8 @@
     });
     var ta = _modal.querySelector('#staff-asignacion');
     if (ta) ta.onchange = function () { evento().data.asignacionEspecial = ta.value.trim(); guardar(); };
+    var ex = _modal.querySelector('#staff-excel');
+    if (ex) ex.onchange = function () { evento().data.excelInvitados = ex.value.trim(); guardar(); if (PE().refrescarBarra) PE().refrescarBarra(); pintar(); };
     _modal.querySelector('[data-guardar]').onclick = function () { if (PE() && PE().guardarAhora) PE().guardarAhora(); };
     Array.prototype.forEach.call(_modal.querySelectorAll('.staff-persona'), function (fila) {
       var p = lista[parseInt(fila.getAttribute('data-i'), 10)];

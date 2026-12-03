@@ -874,6 +874,12 @@
     scheduleSave();
   }
 
+  function urlExcelInvitados() {
+    if (!_event || esBodega() || _cliente || _dj || !(_isPlanner || _capitan)) return '';
+    var u = String(_event.data.excelInvitados || '').trim();
+    return /^https?:///i.test(u) ? u : '';
+  }
+
   function updateEventBar() {
     var name = $('event-name');
     var has = !!_event;
@@ -893,6 +899,9 @@
     var staffBtn = $('btn-staff');
     var conStaff = has && Array.isArray(_event.data.staff) && _event.data.staff.length;
     if (staffBtn) staffBtn.classList.toggle('hidden', !has || esBodega() || (!_isPlanner && !conStaff));
+    // Excel de invitados por mesa (data.excelInvitados): planner y capitán; nunca meseros ni anfitriones
+    var excelBtn = $('btn-excel'), excelUrl = urlExcelInvitados();
+    if (excelBtn) { excelBtn.classList.toggle('hidden', !excelUrl); if (excelUrl) excelBtn.href = excelUrl; }
     var coordBtn = $('btn-coord');
     if (coordBtn) coordBtn.classList.toggle('hidden', !has || esBodega() || (!_isPlanner && !_event.data.coordinacion));
     updateVersionSelector();
@@ -2068,6 +2077,8 @@
     // Presupuesto, pagos y datos internos: solo el planner
     verSensible: function () { return _isPlanner && !_capitan; },
     capitan: function () { return _capitan; },
+    excelInvitados: urlExcelInvitados,
+    refrescarBarra: updateEventBar,
     accesosSugeridos: accesosSugeridos,
     esDJ: function () { return _dj; },
     esCliente: function () { return !!_cliente; },

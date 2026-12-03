@@ -2685,6 +2685,7 @@
       '.hero { margin: 18px 0 14px; }' +
       '.hero h1 { font-size: 26px; }' +
       '.hero p { margin: 2px 0 0; color: var(--gray); }' +
+      '.hero a.excel-btn { display: inline-block; margin-top: 8px; padding: 6px 14px; border-radius: 999px; background: #1D6F42; color: #fff; font-weight: 600; font-size: 12px; text-decoration: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }' +
       '.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 18px; }' +
       '.card { background: var(--soft); border: 1px solid var(--line); border-top: 3px solid var(--pink); border-radius: 8px; padding: 8px 10px; }' +
       '.card .v { font-weight: 600; font-size: 12px; }' +
@@ -2797,9 +2798,11 @@
       return staffLista.filter(function (p) { return p.rol === rol && p.nombre; }).map(function (p) { return p.nombre + (p.telefono ? ' · ' + p.telefono : ''); }).join(', ');
     };
     var coordinador = deStaff('Coordinador'), capitan = deStaff('Capitán');
+    var excelUrl = PE && PE.excelInvitados ? PE.excelInvitados() : '';
     html += '<section class="hero"><h1>' + esc(eventName) + '</h1>' +
       (b.fecha_evento ? '<p>' + esc(fmtDate(b.fecha_evento)) + (horario ? ' · ' + esc(horario) : '') + '</p>' : '') +
       (coordinador || capitan ? '<p class="equipo">' + [coordinador && '<b>Coordinador:</b> ' + esc(coordinador), capitan && '<b>Capitán:</b> ' + esc(capitan)].filter(Boolean).join(' &nbsp;·&nbsp; ') + '</p>' : '') +
+      (excelUrl ? '<a class="excel-btn" href="' + esc(excelUrl) + '" target="_blank" rel="noopener">&#128196; Abrir Excel de invitados por mesa</a>' : '') +
       '</section>';
 
     var cards = [
