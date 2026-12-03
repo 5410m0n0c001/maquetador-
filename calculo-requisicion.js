@@ -86,7 +86,8 @@
   }
   function calcular(ev) {
     var d = ev.data || {}, b = d.brief || {};
-    var elements = (d.layout && d.layout.elements) || [];
+    // Lo que provee alguien más (campo proveeOtro, p. ej. salas lounge del venue) está en el plano pero no en la requisición
+    var elements = ((d.layout && d.layout.elements) || []).filter(function (e) { return !e.proveeOtro; });
     var invitados = parseInt(b.invitados, 10) || 0;
     var L = lugares(elements, invitados);
     var items = [], pendientes = [];
@@ -245,6 +246,12 @@
       sumar('Vitrolero de cristal pequeño', sabores.length, 'Barra y cocina', 'uno por sabor: ' + sabores.join(', ') + ' (o vitrolero de plástico grande)');
       pendientes.push('Aguas: se sugiere 1 vitrolero por sabor (' + sabores.join(', ') + '). Si hay más sabores, uno más por cada sabor.');
     }
+    // Café (p. ej. en la tornafiesta): cafeteras según brief.cafeteras; tazas y complementos quedan por definir
+    if (/\bcafe\b/.test(textoBrief)) {
+      var nCaf = parseInt(b.cafeteras, 10) || '';
+      sumar('Cafetera', nCaf, 'Barra y cocina', nCaf ? 'para el café' : 'POR CONFIRMAR: cuántas');
+      pendientes.push('Café: definir tazas (o vasos desechables), azúcar, crema y cucharitas' + (nCaf ? '' : ', y cuántas cafeteras') + '.');
+    }
     // Hielo en barra que se menciona en el brief (extras, observaciones)
     var hielo = textoBrief.match(/(\d+)?\s*barras? de hielo/);
     if (hielo) sumar('Hielo en barra', parseInt(hielo[1], 10) || 1, 'Bebidas y hielo', 'mencionado en el brief');
@@ -322,13 +329,14 @@
     // Chisperos colocados en el plano
     var chisperos = deTipo(/^sparklers$/).length;
     var provChisp = (d.proveedores || []).find(function (p) { return /chispero/.test(norm((p.servicio || '') + ' ' + (p.servicioOtro || ''))); });
-    if (chisperos) pendientes.push('Chisperos: ' + chisperos + ' en el plano; ' + (provChisp ? 'los proporciona ' + provChisp.nombre + '; confirmar' : 'confirmar proveedor,') + ' en qué momento se detonan y quién los detona.');
+    if (chisperos) pendientes.push('Chisperos: ' + chisperos + ' en el plano; ' + (provChisp ? 'los proporciona ' + provChisp.nombre + '; confirmar' : 'confirmar proveedor,') + (/chispero/.test(norm((d.minuto || []).map(function (m) { return m.actividad; }).join(' '))) ? ' quién los detona (el momento ya está en el minuto a minuto).' : ' en qué momento se detonan y quién los detona.'));
     // Periqueras: cada una con su sombrilla; definir cuántas de madera y cuántas de metal
     var nPeri = L.coctel.filter(function (e) { return e.type !== 'lounge_set'; }).length;
     if (nPeri) {
       var conSombrilla = L.coctel.filter(function (e) { return /umbrella/.test(e.type); }).length;
       if (nPeri - conSombrilla > 0) sumar('Sombrilla', nPeri - conSombrilla, 'Salas y sombrillas', 'una por periquera');
-      pendientes.push('Periqueras: definir cuántas de las ' + nPeri + ' van de madera y cuántas de metal.');
+      var periSinModelo = L.coctel.filter(function (e) { return e.type !== 'lounge_set' && !(e.inventario && e.inventario.mesa); }).length;
+      if (periSinModelo) pendientes.push('Periqueras: definir cuántas de las ' + nPeri + ' van de madera y cuántas de metal.');
     }
 
     // ── Por mesero: descanso, charola de bar y charola de grasa (1 de cada uno) ──
