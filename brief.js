@@ -748,8 +748,51 @@
       _lastLayoutJson = window.App && window.App.getLayout ? JSON.stringify(window.App.getLayout()) : '';
       saveLocalCopy();
       updateEventBar();
+      if (_isPlanner && !_capitan) asegurarAccesos(row);
       setStatus(_isPlanner ? 'Guardado' : '', _isPlanner ? 'ok' : '');
       return row;
+    });
+  }
+
+  // ── Contraseñas automáticas de cada evento (data.accesos) ──
+  // Anfitriones: XV + iniciales de la festejada (boda: iniciales de los novios) · Meseros: lo mismo + WT ·
+  // DJ: la de su DJ (Alfred = DJ, Diego Corona = DJD). Solo se agregan las que faltan; nunca se cambian las que ya hay.
+  // Si la de anfitriones o meseros ya la usa otro evento, se le agrega el día del evento (p. ej. XVM12).
+  var DJS_PEG = [{ re: /alfred|ar producciones/i, clave: 'DJ', nombre: 'DJ Alfred · AR Producciones de Lux' }, { re: /diego\s*corona/i, clave: 'DJD', nombre: 'DJ Diego Corona' }];
+  function inicialesEvento(b) {
+    var boda = /boda/i.test(b.tipo_evento || '');
+    var texto = boda ? [b.novia, b.novio, b.novios].filter(Boolean).join(' ') || b.festejados || '' : (b.festejados || '');
+    var fuera = /^(xv|mis|15|quince|anos|años|boda|de|del|la|las|los|el|y|e|cumpleanos|cumpleaños|bautizo|graduacion|graduación)$/i;
+    var ini = String(texto).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z\s]/g, ' ').split(/\s+/)
+      .filter(function (w) { return w && !fuera.test(w); }).map(function (w) { return w.charAt(0).toUpperCase(); }).join('');
+    return { prefijo: /xv|quince/i.test(b.tipo_evento || '') ? 'XV' : '', ini: ini };
+  }
+  function accesosSugeridos(ev) {
+    var d = ev.data || {}, b = d.brief || {}, out = [];
+    var i = inicialesEvento(b), base = i.ini ? i.prefijo + i.ini : '';
+    if (base) { out.push({ rol: 'cliente', nombre: 'Anfitriones', clave: base }); out.push({ rol: 'mesero', nombre: 'Meseros', clave: base + 'WT' }); }
+    var dj = (d.proveedores || []).find(function (p) { return /(^|[^a-z])dj([^a-z]|$)/i.test(p.servicio || '') && p.nombre; });
+    var conocido = dj && DJS_PEG.find(function (x) { return x.re.test(dj.nombre); });
+    if (conocido) out.push({ rol: 'dj', nombre: conocido.nombre, clave: conocido.clave });
+    return out;
+  }
+  function asegurarAccesos(ev) {
+    var actuales = Array.isArray(ev.data.accesos) ? ev.data.accesos : [];
+    var faltan = accesosSugeridos(ev).filter(function (a) { return !actuales.some(function (x) { return x.rol === a.rol; }); });
+    if (!faltan.length || !client()) return;
+    client().from(TABLE).select('id,accesos:data->accesos').neq('id', ev.id).limit(1000).then(function (res) {
+      if (res.error || !_event || _event.id !== ev.id) return;
+      var usadas = {};
+      (res.data || []).forEach(function (r) { (r.accesos || []).forEach(function (a) { usadas[a.clave] = true; }); });
+      var dia = ev.fecha_evento ? String(parseInt(ev.fecha_evento.slice(8, 10), 10)) : '';
+      faltan.forEach(function (a) {
+        if (a.rol !== 'dj' && usadas[a.clave]) a.clave = a.rol === 'mesero' ? a.clave.replace(/WT$/, '') + dia + 'WT' : a.clave + dia;
+        if (a.rol !== 'dj' && usadas[a.clave]) return; // aun así repetida: la escribe el planner
+        actuales.push(a);
+      });
+      ev.data.accesos = actuales;
+      scheduleSave();
+      toast('Contraseñas del evento: ' + actuales.map(function (a) { return (a.rol === 'cliente' ? 'anfitriones' : a.rol === 'mesero' ? 'meseros' : 'DJ') + ' ' + a.clave; }).join(' · '), 'info');
     });
   }
 
@@ -2023,6 +2066,7 @@
     // Presupuesto, pagos y datos internos: solo el planner
     verSensible: function () { return _isPlanner && !_capitan; },
     capitan: function () { return _capitan; },
+    accesosSugeridos: accesosSugeridos,
     esDJ: function () { return _dj; },
     esCliente: function () { return !!_cliente; },
     pedirClavePlanner: pedirClavePlanner,

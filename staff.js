@@ -87,6 +87,15 @@
       '<textarea class="form-input" id="staff-asignacion" rows="3" placeholder="Lo que el capitán debe vigilar en este evento">' + esc(t) + '</textarea></div>';
     return t ? '<div class="staff-asignacion"><b><i class="fa-solid fa-clipboard-check"></i> Asignación especial para el capitán</b><p>' + esc(t).replace(/\n/g, '<br>') + '</p></div>' : '';
   }
+  // Contraseñas del evento (solo el planner las ve): anfitriones, meseros y DJ
+  function accesosHtml(editar) {
+    if (!editar || (PE() && PE().capitan && PE().capitan())) return '';
+    var acc = evento().data.accesos || [];
+    var nombre = { cliente: 'Anfitriones e invitados', mesero: 'Meseros', dj: 'DJ' };
+    return '<div class="staff-asignacion"><b><i class="fa-solid fa-key"></i> Contraseñas del evento</b>' + (acc.length ? '<p>' + acc.map(function (a) {
+      return esc(nombre[a.rol] || a.rol) + ': <b>' + esc(a.clave) + '</b>' + (a.rol === 'dj' && a.nombre ? ' (' + esc(a.nombre) + ')' : '');
+    }).join(' · ') + '</p>' : '<p>Todavía no tiene. Se crean solas al abrir el evento cuando ya tiene festejados y DJ.</p>') + '</div>';
+  }
   function cerrar() { if (_modal) _modal.remove(); if (PE() && PE().guardarPendiente) PE().guardarPendiente(); }
 
   function pintar() {
@@ -153,7 +162,7 @@
         }).join('') + '<button type="button" class="event-btn staff-agregar" data-rol="Otro"><i class="fa-solid fa-user-plus"></i> Otro puesto</button>' + '<button type="button" class="event-btn btn-guardar" data-guardar="1" title="Guarda los cambios en la base de datos"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>' : '') +
         '<button type="button" class="event-btn active" id="staff-imprimir"><i class="fa-solid fa-print"></i> Imprimir hoja de staff</button>' +
       '</div>' +
-      asignacionHtml(editar) +
+      asignacionHtml(editar) + accesosHtml(editar) +
       resumenMesas +
       (editar ? '<div class="staff-lista">' + filas + '</div>'
         : (lista.length ? '<div class="vale-lista"><table><thead><tr><th>Rol</th><th>Nombre</th><th>Teléfono</th><th>Mesas</th><th>Radio</th></tr></thead><tbody>' + porRol(lista).map(function (p) {

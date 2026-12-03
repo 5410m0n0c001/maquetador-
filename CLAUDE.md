@@ -103,6 +103,10 @@ respétalos; si un evento no los cumple, avisa antes de corregirlo.
 - Asignación especial del planner para el capitán (`data.asignacionEspecial`): el planner la escribe en Staff; el capitán la lee en Staff, en la hoja de staff impresa y en la sección Staff de la ficha.
 - Perfil MESEROS (`accesos` rol "mesero"): solo ver, como el anfitrión (Plano en 3D y Minuto a minuto), pero su minuto a minuto muestra croquis, MONTAJE (con la asignación especial del planner y fotos), MENÚ (tiempos, horas, notas y fotos), acomodo de las mesas y el minuto a minuto; sin los pendientes del anfitrión.
 - Croquis del minuto a minuto (anfitrión, meseros, DJ): a todo el ancho, encuadrado a lo que hay en el plano (vista Salón si existe; sin estacionamiento, calle, jardines ni alberca en el encuadre) y GIRADO 90° si queda más alto que ancho, con los textos derechos.
+- Contraseñas automáticas (`asegurarAccesos` en brief.js, al abrir el evento como planner; solo agrega las que faltan, nunca cambia las existentes):
+  anfitriones/invitados = XV + iniciales de la festejada (boda: iniciales de los novios), p. ej. XVM, XVCV;
+  meseros = esa misma + WT (XVMWT); DJ = la de su DJ: Alfred (AR Producciones de Lux) = DJ, Diego Corona = DJD.
+  Si la de anfitriones o meseros ya la usa otro evento, se le agrega el día del evento. El planner las ve en Staff.
 - La lista de eventos de capitán, DJ y anfitrión va en orden cronológico: próximos primero (el más cercano arriba), luego los pasados y al final los sin fecha (`ordenCronologico` en brief.js).
 - Al tocar la cabina del DJ en el plano se muestra el DJ (proveedor con servicio "DJ" del evento).
 - Al tocar una mesa se muestran sus invitados, también en pantalla completa.
