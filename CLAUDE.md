@@ -93,7 +93,7 @@ respétalos; si un evento no los cumple, avisa antes de corregirlo.
 - Croquis del salón con la cabina marcada ("AQUÍ VA EL DJ") + minuto a minuto con sus momentos en rosa.
 
 ## Perfiles
-- Planner: todo. Capitán: al entrar ve primero únicamente la lista de sus eventos asignados (Staff como Capitán o Coordinador, incluyendo variantes sin acento y nombre completo o primer nombre, p. ej. "Cristian Góngora" ↔ "Cristian" e "Isis" ↔ "Isis Uribe"); una vez que elige un evento, se le pregunta qué desea editar (Staff y mesas, Brief, Plano, Coordinación o Requisición; sin información sensible ni creación/borrado masivo). Perfiles de SOLO VER (dj.js, sin ningún otro botón): DJ y
+- Planner: todo. Capitán: al entrar ve primero únicamente la lista de sus eventos asignados (Staff como Capitán o Coordinador, incluyendo variantes sin acento y nombre completo o primer nombre, p. ej. "Cristian Góngora" ↔ "Cristian" e "Isis" ↔ "Isis Uribe"); una vez que elige un evento, se le pregunta qué desea editar (Staff y mesas, Invitados por mesa, Brief, Plano, Coordinación o Requisición; sin información sensible ni creación/borrado masivo). Perfiles de SOLO VER (dj.js, sin ningún otro botón): DJ y
   anfitrión (p. ej. las mamás). LA CONTRASEÑA IDENTIFICA EL EVENTO, no la URL: cada evento guarda sus accesos en
   `data.accesos = [{ rol: "dj" | "cliente" | "mesero", nombre, clave }]`. Con un solo evento entra directo; con varios ve la lista
   de SOLO esos (como los capitanes). Dos opciones: "Plano en 3D" (pantalla completa, con Todo/Salón/Cóctel/Áreas verdes)

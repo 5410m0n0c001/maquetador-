@@ -930,6 +930,9 @@
     var staffBtn = $('btn-staff');
     var conStaff = has && Array.isArray(_event.data.staff) && _event.data.staff.length;
     if (staffBtn) staffBtn.classList.toggle('hidden', !has || esBodega() || (!_isPlanner && !conStaff));
+    var invBtn = $('btn-invitados');
+    var conInv = has && window.PEGInvitados && window.PEGInvitados.tieneInvitados && window.PEGInvitados.tieneInvitados();
+    if (invBtn) invBtn.classList.toggle('hidden', !has || esBodega() || (!_isPlanner && !conInv));
     // Excel de invitados por mesa (data.excelInvitados): planner y capitán; nunca meseros ni anfitriones
     var excelBtn = $('btn-excel'), excelUrl = urlExcelInvitados();
     if (excelBtn) { excelBtn.classList.toggle('hidden', !excelUrl); if (excelUrl) excelBtn.href = excelUrl; }
@@ -996,6 +999,7 @@
         (b.wifi_red || b.wifi_clave ? '<p class="wifi-aviso"><i class="fa-solid fa-wifi"></i> Wi-Fi para invitados: <strong>' + esc(b.wifi_red || '') + '</strong>' + (b.wifi_clave ? ' · Contraseña: <strong>' + esc(b.wifi_clave) + '</strong>' : '') + '</p>' : '') +
         '<div class="venue-grid">' +
           (_isPlanner && !esBodega() ? '<button class="venue-card" data-w="staff"><i class="fa-solid fa-user-tie"></i><strong>Staff y mesas</strong><span>Agrega meseros, asigna qué mesas atiende cada uno y revisa radios.</span></button>' : '') +
+          (_isPlanner && !esBodega() ? '<button class="venue-card" data-w="invitados"><i class="fa-solid fa-users"></i><strong>Invitados por mesa</strong><span>Agrega, edita o mueve invitados entre mesas del plano.</span></button>' : '') +
           '<button class="venue-card" data-w="brief"><i class="fa-solid fa-clipboard-list"></i><strong>' + (_isPlanner ? 'Brief y minuto a minuto' : 'Ver el brief') + '</strong><span>' + (_isPlanner ? 'Ver y editar datos del evento, minuto a minuto y fotos del montaje.' : 'Datos del evento, minuto a minuto y fotos del montaje.') + '</span></button>' +
           '<button class="venue-card" data-w="plano"><i class="fa-solid fa-map-location-dot"></i><strong>' + (_isPlanner ? 'Plano (2D y 3D)' : 'Ver el plano') + '</strong><span>' + (_isPlanner ? 'Ver y editar la distribución del salón en 2D y 3D.' : 'Distribución del salón en 2D y 3D.') + '</span></button>' +
           (_isPlanner && !esBodega() ? '<button class="venue-card" data-w="coord"><i class="fa-solid fa-clipboard-user"></i><strong>Coordinación</strong><span>Uniforme, revisión del equipo, resguardo, gastos y bitácora.</span></button>' : '') +
@@ -1016,6 +1020,7 @@
         yaEligio();
         if (w === 'brief') openPanel();
         else if (w === 'staff' && window.PEGStaff) window.PEGStaff.abrir();
+        else if (w === 'invitados' && window.PEGInvitados) window.PEGInvitados.abrir();
         else if (w === 'coord' && window.PEGCoordinacion) window.PEGCoordinacion.abrir();
         else if (w === 'vale' && window.PEGVale) window.PEGVale.abrir();
       };
@@ -1786,6 +1791,7 @@
           '<div class="brief-head-actions">' +
             (ro ? '<span class="brief-ro"><i class="fa-solid fa-eye"></i> Solo lectura</span>' : '') +
             (!esBodega() && (_isPlanner || (Array.isArray(d.staff) && d.staff.length)) ? '<button type="button" class="btn-ghost" id="brief-staff" title="Staff del evento: meseros, mesas y radios"><i class="fa-solid fa-user-tie"></i> Staff</button>' : '') +
+            (!esBodega() && (_isPlanner || (window.PEGInvitados && window.PEGInvitados.tieneInvitados && window.PEGInvitados.tieneInvitados())) ? '<button type="button" class="btn-ghost" id="brief-invitados" title="Lista de invitados por mesa"><i class="fa-solid fa-users"></i> Invitados</button>' : '') +
             '<button type="button" class="btn-ghost" id="brief-share"><i class="fa-solid fa-share-nodes"></i> Compartir</button>' +
             '<button type="button" class="btn-ghost" id="brief-pdf"><i class="fa-solid fa-file-pdf"></i> Ficha PDF</button>' +
             (ro ? '' : '<button type="button" class="btn-ghost btn-guardar" id="brief-guardar" title="Guarda los cambios en la base de datos"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>') +
@@ -1859,6 +1865,7 @@
     var d = _event.data;
     $('brief-close').onclick = closePanel;
     if ($('brief-staff')) $('brief-staff').onclick = function () { closePanel(); if (window.PEGStaff) window.PEGStaff.abrir(); };
+    if ($('brief-invitados')) $('brief-invitados').onclick = function () { closePanel(); if (window.PEGInvitados) window.PEGInvitados.abrir(); };
     if ($('brief-guardar')) $('brief-guardar').onclick = guardarAhora;
     $('brief-share').onclick = shareEvent;
     $('brief-pdf').onclick = function () { if (window.App && window.App.exportPDF) window.App.exportPDF(); };
