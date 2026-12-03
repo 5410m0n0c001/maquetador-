@@ -312,6 +312,7 @@
   var _event = null;          // { id, nombre, fecha_evento, venue_id, data: { brief, minuto, montaje, layout } }
   var _isPlanner = false;
   var _capitan = null;          // nombre del capitán con sesión abierta (null = planner o solo lectura)
+  var _rolVista = 'cliente';  // perfil de solo ver que abrió la contraseña: cliente (anfitrión) | mesero
   var _dj = false;              // sesión de DJ: solo ve el plano y el minuto a minuto (solo lectura)
   var _cliente = null;          // sesión de solo ver (DJ o anfitrión): id del evento abierto por su contraseña
   var _permitidos = [];         // eventos a los que da acceso esa contraseña (como los capitanes: solo esos)
@@ -356,7 +357,7 @@
     document.body.classList.toggle('modo-capitan', !!_capitan);
     document.body.classList.toggle('modo-dj', _dj);
     document.body.classList.toggle('modo-vista', _dj || _permitidos.length > 0);
-    if ((_dj || _permitidos.length) && window.PEGDJ) window.PEGDJ.activar(_dj ? 'dj' : 'cliente');
+    if ((_dj || _permitidos.length) && window.PEGDJ) window.PEGDJ.activar(_dj ? 'dj' : _rolVista);
     var btn = $('btn-planner-mode');
     if (btn) {
       btn.innerHTML = _isPlanner
@@ -370,7 +371,7 @@
   }
 
   function togglePlanner() {
-    if (_dj || _cliente) { _dj = false; _cliente = null; _permitidos = []; applyMode(); }
+    if (_dj || _cliente) { _dj = false; _cliente = null; _rolVista = 'cliente'; _permitidos = []; applyMode(); }
     if (_isPlanner || _capitan) {
       if (!confirm(_capitan ? '¿Cerrar la sesión de capitán? Quedará en modo de solo lectura.' : '¿Salir del modo planner? Quedará en modo de solo lectura.')) return;
       _isPlanner = false;
@@ -449,7 +450,7 @@
       else if (cap) { _capitan = cap.nombre; }
       else {
         // Accesos de solo ver (DJ, mamá/anfitrión…): LA CONTRASEÑA IDENTIFICA EL EVENTO, sin importar la URL.
-        // Cada evento guarda sus accesos en data.accesos = [{ rol: 'dj' | 'cliente', nombre, clave }]
+        // Cada evento guarda sus accesos en data.accesos = [{ rol: 'dj' | 'cliente' | 'mesero', nombre, clave }]
         var sb = client();
         if (!sb || !pwd) { gate.querySelector('#acceso-error').textContent = 'Contraseña incorrecta.'; input.select(); return; }
         sb.from(TABLE).select('id,nombre,fecha_evento,accesos:data->accesos').filter('data->accesos', 'cs', JSON.stringify([{ clave: pwd }])).limit(50).then(function (res) {
@@ -461,7 +462,7 @@
           var proximos = lista.filter(function (e) { return fechaDe(e) >= hoy; }).sort(function (a, b) { return fechaDe(a) - fechaDe(b); });
           var ev = proximos[0] || lista.sort(function (a, b) { return fechaDe(b) - fechaDe(a); })[0];
           var acceso = (ev.accesos || []).find(function (a) { return a.clave === pwd; }) || {};
-          _cliente = ev.id; _dj = acceso.rol === 'dj'; _capitan = null; _isPlanner = false;
+          _cliente = ev.id; _dj = acceso.rol === 'dj'; _rolVista = acceso.rol === 'mesero' ? 'mesero' : 'cliente'; _capitan = null; _isPlanner = false;
           _permitidos = lista.map(function (e) { return e.id; });
           // Un solo evento: se abre directo. Varios (p. ej. un DJ en varias fiestas): se muestra la lista de SUS eventos
           if (lista.length === 1) history.replaceState(null, '', eventUrl(ev.id));

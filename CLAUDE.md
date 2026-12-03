@@ -95,12 +95,13 @@ respétalos; si un evento no los cumple, avisa antes de corregirlo.
 ## Perfiles
 - Planner: todo. Capitán: solo sus eventos asignados (Staff). Perfiles de SOLO VER (dj.js, sin ningún otro botón): DJ y
   anfitrión (p. ej. las mamás). LA CONTRASEÑA IDENTIFICA EL EVENTO, no la URL: cada evento guarda sus accesos en
-  `data.accesos = [{ rol: "dj" | "cliente", nombre, clave }]`. Con un solo evento entra directo; con varios ve la lista
+  `data.accesos = [{ rol: "dj" | "cliente" | "mesero", nombre, clave }]`. Con un solo evento entra directo; con varios ve la lista
   de SOLO esos (como los capitanes). Dos opciones: "Plano en 3D" (pantalla completa, con Todo/Salón/Cóctel/Áreas verdes)
   y "Minuto a minuto" (croquis arriba; el anfitrión ve además los invitados por mesa).
 - Minuto a minuto del anfitrión: arriba "Falta definir" con lugares del croquis vs invitados (automático) y las notas del planner en `data.pendientesAnfitrion` (también salen en el "Falta definir" del planner como "Con el anfitrión: …"). Luego croquis, invitados por mesa y minuto a minuto.
 - Chisperos: si el minuto a minuto dice quién los detona ("los detona el DJ …"), ya no quedan en "Falta definir".
 - Asignación especial del planner para el capitán (`data.asignacionEspecial`): el planner la escribe en Staff; el capitán la lee en Staff, en la hoja de staff impresa y en la sección Staff de la ficha.
+- Perfil MESEROS (`accesos` rol "mesero"): solo ver, como el anfitrión (Plano en 3D y Minuto a minuto), pero su minuto a minuto muestra croquis, MONTAJE (con la asignación especial del planner y fotos), MENÚ (tiempos, horas, notas y fotos), acomodo de las mesas y el minuto a minuto; sin los pendientes del anfitrión.
 - La lista de eventos de capitán, DJ y anfitrión va en orden cronológico: próximos primero (el más cercano arriba), luego los pasados y al final los sin fecha (`ordenCronologico` en brief.js).
 - Al tocar la cabina del DJ en el plano se muestra el DJ (proveedor con servicio "DJ" del evento).
 - Al tocar una mesa se muestran sus invitados, también en pantalla completa.

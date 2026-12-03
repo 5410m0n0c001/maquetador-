@@ -93,6 +93,39 @@
     return '<div class="dj-pendientes"><b><i class="fa-solid fa-circle-exclamation"></i> Falta definir</b><ul>' +
       lista.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></div>';
   }
+  // Meseros: montaje (cómo va cada mesa y la asignación especial del planner) y menú (tiempos, horas y fotos)
+  var FOTOS_MENU = ['1er tiempo', '2do tiempo', 'Plato fuerte', 'Postre', 'Plato'];
+  function fotosHtml(lista) {
+    if (!lista.length) return '';
+    return '<div class="dj-fotos">' + lista.map(function (f) {
+      return '<figure><img src="' + esc(f.url) + '" alt="' + esc(f.etiqueta || 'Foto') + '" loading="lazy"><figcaption><b>' + esc(f.etiqueta || '') + '</b>' + (f.descripcion ? ' · ' + esc(f.descripcion) : '') + '</figcaption></figure>';
+    }).join('') + '</div>';
+  }
+  function montajeMeserosHtml() {
+    var ev = evento(); if (!ev) return '';
+    var m = ev.data.montaje || {}, html = '';
+    if (m.nombre) html += '<p><b>Montaje:</b> ' + esc(m.nombre) + '</p>';
+    if (m.complementario) html += '<p><b>Montaje complementario:</b> ' + esc(m.complementario) + '</p>';
+    ;[['cubierteria', 'Cubertería'], ['loza', 'Loza'], ['plato', 'Plato base / trinche'], ['cristaleria', 'Cristalería'], ['notas', 'Notas']].forEach(function (k) {
+      if (m[k[0]]) html += '<p><b>' + k[1] + ':</b> ' + esc(m[k[0]]) + '</p>';
+    });
+    if (ev.data.asignacionEspecial) html += '<div class="dj-pendientes"><b><i class="fa-solid fa-clipboard-check"></i> Asignación especial del planner</b><p>' + esc(ev.data.asignacionEspecial).replace(/\n/g, '<br>') + '</p></div>';
+    html += fotosHtml((m.fotos || []).filter(function (f) { return FOTOS_MENU.indexOf(f.etiqueta) < 0; }));
+    return html ? '<h3 class="dj-subtitulo">Montaje</h3>' + html : '';
+  }
+  function menuMeserosHtml() {
+    var ev = evento(); if (!ev) return '';
+    var b = ev.data.brief || {}, tm = b.tiempos_menu || {}, html = '';
+    var filas = Object.keys(tm).filter(function (k) { return tm[k] && (tm[k].platillo || tm[k].hora); });
+    if (filas.length) html += '<table class="dj-tabla"><thead><tr><th>Tiempo</th><th>Hora</th><th>Platillo</th></tr></thead><tbody>' + filas.map(function (k) {
+      var h = tm[k].hora && PE() && PE().hora12 ? PE().hora12(tm[k].hora) : (tm[k].hora || '');
+      return '<tr><td><b>' + esc(k) + '</b></td><td>' + esc(h) + '</td><td>' + esc(tm[k].platillo || '') + '</td></tr>';
+    }).join('') + '</tbody></table>';
+    if (b.menu_notas) html += '<p><b>Notas del menú:</b> ' + esc(b.menu_notas) + '</p>';
+    if (b.tipo_servicio) html += '<p><b>Servicio:</b> ' + esc(b.tipo_servicio) + '</p>';
+    html += fotosHtml(((ev.data.montaje || {}).fotos || []).filter(function (f) { return FOTOS_MENU.indexOf(f.etiqueta) > -1; }));
+    return html ? '<h3 class="dj-subtitulo">Menú</h3>' + html : '';
+  }
   function invitadosHtml() {
     var st = window.App.getLayout();
     var mesas = st.elements.filter(function (e) { return e.mesaConfig && (e.mesaConfig.invitados || []).length; });
@@ -113,9 +146,10 @@
     var m = document.createElement('div');
     m.className = 'venue-picker-overlay';
     m.innerHTML = '<div class="venue-picker dj-minuto">' +
-      '<div class="venue-picker-head"><h2>' + (_rol === 'cliente' ? 'Croquis, invitados y minuto a minuto' : 'Croquis y minuto a minuto') + '</h2><button class="venue-picker-close" title="Cerrar"><i class="fa-solid fa-xmark"></i></button></div>' +
+      '<div class="venue-picker-head"><h2>' + (_rol === 'cliente' ? 'Croquis, invitados y minuto a minuto' : _rol === 'mesero' ? 'Mesas, montaje, menú y minuto a minuto' : 'Croquis y minuto a minuto') + '</h2><button class="venue-picker-close" title="Cerrar"><i class="fa-solid fa-xmark"></i></button></div>' +
       '<div class="dj-croquis">' + croquisSVG(860, 620) + '</div>' +
       (_rol === 'cliente' ? pendientesAnfitrionHtml() + invitadosHtml() : '') +
+      (_rol === 'mesero' ? montajeMeserosHtml() + menuMeserosHtml() + invitadosHtml().replace('Invitados por mesa', 'Acomodo de las mesas') : '') +
       '<p>' + esc((evento() || {}).nombre || '') + '. En rosa, los momentos en que el DJ pone o acompaña la música.</p>' +
       '<table class="dj-tabla"><thead><tr><th>Inicia</th><th>Termina</th><th>Actividad</th><th>Responsable</th></tr></thead><tbody>' +
       filas.map(function (f) {
@@ -218,10 +252,10 @@
     m.className = 'venue-picker-overlay';
     m.innerHTML = '<div class="venue-picker" style="max-width:560px">' +
       '<div class="venue-picker-head"><h2>' + esc(ev.nombre) + '</h2></div>' +
-      '<p>' + (_rol === 'dj' ? 'Perfil DJ' : 'Bienvenida') + ' · solo ver. ¿Qué quieres ver?</p>' +
+      '<p>' + (_rol === 'dj' ? 'Perfil DJ' : _rol === 'mesero' ? 'Perfil meseros' : 'Bienvenida') + ' · solo ver. ¿Qué quieres ver?</p>' +
       '<div class="venue-grid">' +
         '<button class="venue-card" data-ver="plano"><i class="fa-solid fa-cube"></i><strong>Plano en 3D</strong><span>En pantalla completa. Gíralo y acércate con los dedos o el mouse.</span></button>' +
-        '<button class="venue-card" data-ver="minuto"><i class="fa-solid fa-clock"></i><strong>Minuto a minuto</strong><span>Horarios del evento.</span></button>' +
+        '<button class="venue-card" data-ver="minuto"><i class="fa-solid fa-clock"></i><strong>Minuto a minuto</strong><span>' + (_rol === 'mesero' ? 'Mesas, montaje, menú y horarios del evento.' : 'Horarios del evento.') + '</span></button>' +
       '</div></div>';
     document.body.appendChild(m);
     Array.prototype.forEach.call(m.querySelectorAll('[data-ver]'), function (b) {
@@ -235,7 +269,7 @@
     var barra = document.createElement('div');
     barra.id = 'dj-barra';
     barra.innerHTML =
-      '<span class="dj-titulo"><i class="fa-solid ' + (_rol === 'dj' ? 'fa-headphones' : 'fa-eye') + '"></i> ' + (_rol === 'dj' ? 'Perfil DJ' : 'Solo ver') + '</span>' +
+      '<span class="dj-titulo"><i class="fa-solid ' + (_rol === 'dj' ? 'fa-headphones' : _rol === 'mesero' ? 'fa-bell-concierge' : 'fa-eye') + '"></i> ' + (_rol === 'dj' ? 'Perfil DJ' : _rol === 'mesero' ? 'Meseros · solo ver' : 'Solo ver') + '</span>' +
       '<button type="button" class="event-btn" id="dj-plano"><i class="fa-solid fa-cube"></i> Plano en 3D</button>' +
       '<button type="button" class="event-btn" id="dj-minuto"><i class="fa-solid fa-clock"></i> Minuto a minuto</button>';
     document.body.appendChild(barra);
