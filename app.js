@@ -2947,6 +2947,7 @@
     html += '<section class="section"><h2>Staff y fuerza de trabajo del capitán</h2>' +
       '<p class="muted">' + (staffFilas ? esc(window.PEGStaff.resumen()) + ' · ' : '') + 'Meseros con las mesas que atiende cada uno y quién va en la posición de barra.' +
       (!tieneRol('Mesero') || !tieneRol('Barra') ? ' <b>Falta asignar ' + [!tieneRol('Mesero') && 'meseros', !tieneRol('Barra') && 'barra'].filter(Boolean).join(' y ') + ':</b> escribe los nombres en los renglones.' : '') + '</p>' +
+      (data.asignacionEspecial ? '<div class="pendientes"><b>Asignación especial del planner · la verifica el capitán</b><div>' + esc(data.asignacionEspecial).replace(/\n/g, '<br>') + '</div></div>' : '') +
       '<table class="grid"><thead><tr><th style="width:16%">Rol</th><th>Nombre</th><th style="width:16%">Teléfono</th><th style="width:16%">Mesas</th><th style="width:10%">Radio</th></tr></thead><tbody>' + staffFilas + staffVacias + '</tbody></table></section>';
 
     // Proveedores externos: lo que falta queda en renglones para anotarlo a mano

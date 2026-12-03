@@ -79,6 +79,14 @@
     document.body.appendChild(_modal);
     pintar();
   }
+  // Asignación especial del planner para el capitán (data.asignacionEspecial): la ve el capitán y sale en la ficha
+  function asignacionHtml(editar) {
+    var t = (evento().data.asignacionEspecial || '');
+    // Solo el planner la escribe; el capitán la lee
+    if (editar && !(PE() && PE().capitan && PE().capitan())) return '<div class="staff-asignacion"><b><i class="fa-solid fa-clipboard-check"></i> Asignación especial para el capitán</b>' +
+      '<textarea class="form-input" id="staff-asignacion" rows="3" placeholder="Lo que el capitán debe vigilar en este evento">' + esc(t) + '</textarea></div>';
+    return t ? '<div class="staff-asignacion"><b><i class="fa-solid fa-clipboard-check"></i> Asignación especial para el capitán</b><p>' + esc(t).replace(/\n/g, '<br>') + '</p></div>' : '';
+  }
   function cerrar() { if (_modal) _modal.remove(); if (PE() && PE().guardarPendiente) PE().guardarPendiente(); }
 
   function pintar() {
@@ -145,6 +153,7 @@
         }).join('') + '<button type="button" class="event-btn staff-agregar" data-rol="Otro"><i class="fa-solid fa-user-plus"></i> Otro puesto</button>' + '<button type="button" class="event-btn btn-guardar" data-guardar="1" title="Guarda los cambios en la base de datos"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>' : '') +
         '<button type="button" class="event-btn active" id="staff-imprimir"><i class="fa-solid fa-print"></i> Imprimir hoja de staff</button>' +
       '</div>' +
+      asignacionHtml(editar) +
       resumenMesas +
       (editar ? '<div class="staff-lista">' + filas + '</div>'
         : (lista.length ? '<div class="vale-lista"><table><thead><tr><th>Rol</th><th>Nombre</th><th>Teléfono</th><th>Mesas</th><th>Radio</th></tr></thead><tbody>' + porRol(lista).map(function (p) {
@@ -164,6 +173,8 @@
         if (nueva) { nueva.focus(); nueva.scrollIntoView({ block: 'center' }); }
       };
     });
+    var ta = _modal.querySelector('#staff-asignacion');
+    if (ta) ta.onchange = function () { evento().data.asignacionEspecial = ta.value.trim(); guardar(); };
     _modal.querySelector('[data-guardar]').onclick = function () { if (PE() && PE().guardarAhora) PE().guardarAhora(); };
     Array.prototype.forEach.call(_modal.querySelectorAll('.staff-persona'), function (fila) {
       var p = lista[parseInt(fila.getAttribute('data-i'), 10)];
@@ -231,6 +242,7 @@
       lista.map(function (p) {
         return '<tr><td><b>' + esc(p.rol) + '</b></td><td>' + esc(p.nombre) + '</td><td>' + esc(p.telefono) + '</td><td>' + esc(rangos(p.mesas)) + '</td><td>' + esc(p.radio) + '</td><td class="caja"></td><td class="caja"></td></tr>';
       }).join('') + '</tbody></table>' +
+      (ev.data.asignacionEspecial ? '<div style="border:1px solid var(--gold);background:#FBF7F0;border-radius:8px;padding:8px 10px;margin-top:10px"><b>Asignación especial del planner (la verifica el capitán)</b><div>' + esc(ev.data.asignacionEspecial).replace(/\n/g, '<br>') + '</div></div>' : '') +
       (libres.length ? '<p class="aviso">Mesas sin mesero asignado: ' + esc(rangos(libres)) + '</p>' : '') +
       '<footer class="footer">Primavera Events Group® · Documento de control interno</footer></body></html>';
     w.document.open();
