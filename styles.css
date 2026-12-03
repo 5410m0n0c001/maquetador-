@@ -2455,7 +2455,7 @@ body.modo-vista #dj-barra { display: flex; position: fixed; z-index: 900; top: 1
   gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; padding: 8px 12px; border-radius: 14px;
   background: rgba(15, 12, 14, 0.92); border: 1px solid rgba(201, 169, 110, 0.35); box-shadow: 0 8px 24px rgba(0,0,0,.4); }
 body.modo-vista .canvas-area.pantalla-completa #dj-barra, body.modo-vista:fullscreen #dj-barra { display: none; }
-.dj-croquis { height: 62vh; max-height: 640px; border-radius: 10px; overflow: hidden; background: #fff; margin-bottom: 10px; }
+.dj-croquis { height: auto; border-radius: 10px; overflow: hidden; background: #fff; margin-bottom: 10px; }
 .venue-picker.dj-minuto { background: #151113 !important; backdrop-filter: none; max-width: 960px; width: calc(100vw - 32px); }
 body.modo-vista .venue-picker-overlay { background: rgba(10, 8, 9, 0.92); }
 /* Perfiles de solo ver: el selector de zonas (Todo, Salón, Cóctel, Áreas verdes) sí se ve, también en pantalla completa */
@@ -2474,7 +2474,7 @@ body.modo-vista .hint-mesas { bottom: 72px; }
 @media (max-width: 700px) {
   .venue-picker.dj-minuto { width: calc(100vw - 16px); padding: 14px 12px; }
   .dj-minuto .venue-picker-head h2 { font-size: 18px; }
-  .dj-croquis { height: 46vh; }
+  .dj-croquis { height: auto; }
   .dj-tabla, .dj-tabla tbody, .dj-tabla tr, .dj-tabla td { display: block; width: 100%; }
   .dj-tabla thead { display: none; }
   .dj-tabla tr { padding: 8px 10px; margin-bottom: 6px; border-radius: 10px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); }
@@ -2516,3 +2516,7 @@ body.modo-vista .hint-mesas { bottom: 72px; }
 .dj-fotos figure { margin: 0; }
 .dj-fotos img { width: 100%; height: 160px; object-fit: cover; border-radius: 8px; display: block; }
 .dj-fotos figcaption { font-size: 12px; margin-top: 4px; }
+
+/* Croquis del minuto a minuto: a todo el ancho, en horizontal (dj.js lo gira si el plano es vertical) */
+.dj-croquis svg { width: 100%; height: auto; display: block; }
+.venue-picker.dj-minuto { width: min(1400px, 96vw); max-width: 96vw; }

@@ -47,9 +47,21 @@
     var st = window.App.getLayout();
     if (window.Editor2D) window.Editor2D.update(st.elements);
     var S = 15;
-    var v = (st.vistas || []).find(function (x) { return /sal/i.test(x.nombre); }) || { x: st.terrain.w / 2, y: st.terrain.h / 2, w: st.terrain.w, h: st.terrain.h };
+    // Encuadre: la vista "Salón" si el plano la tiene; si no, lo que hay en el plano (sin estacionamiento ni calle) con margen
+    var v = (st.vistas || []).find(function (x) { return /sal/i.test(x.nombre); });
+    if (!v) {
+      var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      st.elements.filter(function (e) { return !/^(parking|street|ramp|garden|lake|pool)$/.test(e.type) && (!e.bg2d || /^(salon|salon_carpa|stage|bathroom|kitchen)$/.test(e.type)); }).forEach(function (e) {
+        var rot = Math.abs(((e.rotation || 0) % 180 + 180) % 180), gir = rot > 45 && rot < 135;
+        var hw = ((gir ? e.h : e.w) || 1) / 2, hh = ((gir ? e.w : e.h) || 1) / 2;
+        x0 = Math.min(x0, e.x - hw); x1 = Math.max(x1, e.x + hw); y0 = Math.min(y0, e.y - hh); y1 = Math.max(y1, e.y + hh);
+      });
+      v = isFinite(x0) ? { x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0 + 2, h: y1 - y0 + 2 } : { x: st.terrain.w / 2, y: st.terrain.h / 2, w: st.terrain.w, h: st.terrain.h };
+    }
     var vbx = [(v.x - v.w / 2) * S, (v.y - v.h / 2) * S, v.w * S, v.h * S];
-    var k = Math.min(anchoPx / vbx[2], altoPx / vbx[3]);
+    // Si el plano es más alto que ancho se gira 90° para verlo en horizontal y a todo el ancho de la pantalla
+    var girar = vbx[3] > vbx[2] * 1.05;
+    var k = girar ? Math.min(anchoPx / vbx[3], altoPx / vbx[2]) : Math.min(anchoPx / vbx[2], altoPx / vbx[3]);
     var c = document.getElementById('svg-canvas').cloneNode(true);
     ['.active-selection', '#svg-ruler-h', '#svg-ruler-v', '#svg-terrain-border'].forEach(function (sel) { var n = c.querySelector(sel); if (n) n.remove(); });
     Array.prototype.forEach.call(c.querySelectorAll('.resize-handle'), function (h) { h.remove(); });
@@ -61,8 +73,8 @@
       if (bd && bd.classList.contains('elem-badge')) { bd.setAttribute('font-size', 7 / k); bd.setAttribute('y', parseFloat(l.getAttribute('y')) + fs * 1.1); }
     });
     c.removeAttribute('id');
-    c.setAttribute('viewBox', vbx.join(' '));
-    c.setAttribute('width', '100%'); c.setAttribute('height', '100%');
+    c.setAttribute('viewBox', (girar ? [vbx[1], -(vbx[0] + vbx[2]), vbx[3], vbx[2]] : vbx).join(' '));
+    c.setAttribute('width', '100%'); c.removeAttribute('height'); c.style.display = 'block';
     c.setAttribute('preserveAspectRatio', 'xMidYMid meet');
     var dj = st.elements.find(function (e) { return e.type === 'dj_booth'; });
     if (dj) {
@@ -71,6 +83,15 @@
         '<rect x="' + (cx - 60 / k) + '" y="' + (cy - r - 30 / k) + '" width="' + (120 / k) + '" height="' + (22 / k) + '" rx="' + (11 / k) + '" fill="#F65C7A"/>' +
         '<text x="' + cx + '" y="' + (cy - r - 15 / k) + '" text-anchor="middle" font-family="Arial" font-weight="700" font-size="' + (12 / k) + '" fill="#fff">' + (_rol === 'dj' ? 'AQUÍ VA EL DJ' : 'DJ') + '</text>';
       (c.querySelector('#svg-zoom-group') || c).appendChild(g);
+    }
+    if (girar) {
+      // Todo el dibujo gira -90°; cada texto se regresa +90° sobre su punto para que se lea derecho
+      var zg2 = c.querySelector('#svg-zoom-group');
+      if (zg2) zg2.setAttribute('transform', 'rotate(-90)');
+      Array.prototype.forEach.call(c.querySelectorAll('text'), function (t) {
+        var tx = parseFloat(t.getAttribute('x')) || 0, ty = parseFloat(t.getAttribute('y')) || 0;
+        t.setAttribute('transform', 'rotate(90 ' + tx + ' ' + ty + ')' + (t.getAttribute('transform') ? ' ' + t.getAttribute('transform') : ''));
+      });
     }
     return new XMLSerializer().serializeToString(c);
   }

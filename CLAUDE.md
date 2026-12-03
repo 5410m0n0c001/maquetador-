@@ -102,6 +102,7 @@ respétalos; si un evento no los cumple, avisa antes de corregirlo.
 - Chisperos: si el minuto a minuto dice quién los detona ("los detona el DJ …"), ya no quedan en "Falta definir".
 - Asignación especial del planner para el capitán (`data.asignacionEspecial`): el planner la escribe en Staff; el capitán la lee en Staff, en la hoja de staff impresa y en la sección Staff de la ficha.
 - Perfil MESEROS (`accesos` rol "mesero"): solo ver, como el anfitrión (Plano en 3D y Minuto a minuto), pero su minuto a minuto muestra croquis, MONTAJE (con la asignación especial del planner y fotos), MENÚ (tiempos, horas, notas y fotos), acomodo de las mesas y el minuto a minuto; sin los pendientes del anfitrión.
+- Croquis del minuto a minuto (anfitrión, meseros, DJ): a todo el ancho, encuadrado a lo que hay en el plano (vista Salón si existe; sin estacionamiento, calle, jardines ni alberca en el encuadre) y GIRADO 90° si queda más alto que ancho, con los textos derechos.
 - La lista de eventos de capitán, DJ y anfitrión va en orden cronológico: próximos primero (el más cercano arriba), luego los pasados y al final los sin fecha (`ordenCronologico` en brief.js).
 - Al tocar la cabina del DJ en el plano se muestra el DJ (proveedor con servicio "DJ" del evento).
 - Al tocar una mesa se muestran sus invitados, también en pantalla completa.
