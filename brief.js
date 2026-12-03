@@ -312,6 +312,7 @@
   var _event = null;          // { id, nombre, fecha_evento, venue_id, data: { brief, minuto, montaje, layout } }
   var _isPlanner = false;
   var _capitan = null;          // nombre del capitán con sesión abierta (null = planner o solo lectura)
+  var _capitanPermitidos = [];  // ids de eventos si el capitán entró con una clave en data.accesos (rol capitan/coordinador)
   var _rolVista = 'cliente';  // perfil de solo ver que abrió la contraseña: cliente (anfitrión) | mesero
   var _dj = false;              // sesión de DJ: solo ve el plano y el minuto a minuto (solo lectura)
   var _cliente = null;          // sesión de solo ver (DJ o anfitrión): id del evento abierto por su contraseña
@@ -376,6 +377,7 @@
       if (!confirm(_capitan ? '¿Cerrar la sesión de capitán? Quedará en modo de solo lectura.' : '¿Salir del modo planner? Quedará en modo de solo lectura.')) return;
       _isPlanner = false;
       _capitan = null;
+      _capitanPermitidos = [];
       applyMode();
       toast('Modo solo lectura.', 'info');
       return;
@@ -408,11 +410,17 @@
       return a === b || a.indexOf(b + ' ') === 0 || (a.length >= 3 && b.indexOf(a + ' ') === 0);
     });
   }
+  // Determina si el evento pertenece al capitán (por Staff o por acceso de capitán en data.accesos)
+  function esEventoDeCapitan(id, staff) {
+    if (!_capitan) return false;
+    if (_capitanPermitidos.length && id && _capitanPermitidos.indexOf(id) > -1) return true;
+    return asignadoA(staff, _capitan);
+  }
   // Con sesión de capitán solo se edita el evento asignado; los demás quedan en solo lectura
   function ajustarPermisoCapitan() {
     if (!_capitan) return;
     var antes = _isPlanner;
-    _isPlanner = !_event || asignadoA(_event.data.staff, _capitan);
+    _isPlanner = !_event || esEventoDeCapitan(_event.id, _event.data.staff);
     if (antes && !_isPlanner) toast('Este evento no te está asignado: solo puedes verlo.', 'warning');
   }
   // ── Acceso: al abrir la app no se muestra nada hasta escribir la contraseña de planner o de capitán ──
@@ -452,11 +460,11 @@
       e.preventDefault();
       var pwd = String(input.value || '').trim();
       var cap = CAPITANES.find(function (c) { return c.clave === pwd; });
-      if (pwd === PLANNER_PASSWORD) { _capitan = null; }
-      else if (cap) { _capitan = cap.nombre; }
+      if (pwd === PLANNER_PASSWORD) { _capitan = null; _capitanPermitidos = []; }
+      else if (cap) { _capitan = cap.nombre; _capitanPermitidos = []; }
       else {
-        // Accesos de solo ver (DJ, mamá/anfitrión…): LA CONTRASEÑA IDENTIFICA EL EVENTO, sin importar la URL.
-        // Cada evento guarda sus accesos en data.accesos = [{ rol: 'dj' | 'cliente' | 'mesero', nombre, clave }]
+        // Accesos por evento (data.accesos = [{ rol: 'dj' | 'cliente' | 'mesero' | 'capitan', nombre, clave }]):
+        // LA CONTRASEÑA IDENTIFICA EL EVENTO, sin importar la URL.
         var sb = client();
         if (!sb || !pwd) { gate.querySelector('#acceso-error').textContent = 'Contraseña incorrecta.'; input.select(); return; }
         sb.from(TABLE).select('id,nombre,fecha_evento,accesos:data->accesos').filter('data->accesos', 'cs', JSON.stringify([{ clave: pwd }])).limit(50).then(function (res) {
@@ -468,7 +476,22 @@
           var proximos = lista.filter(function (e) { return fechaDe(e) >= hoy; }).sort(function (a, b) { return fechaDe(a) - fechaDe(b); });
           var ev = proximos[0] || lista.sort(function (a, b) { return fechaDe(b) - fechaDe(a); })[0];
           var acceso = (ev.accesos || []).find(function (a) { return a.clave === pwd; }) || {};
-          _cliente = ev.id; _dj = acceso.rol === 'dj'; _rolVista = acceso.rol === 'mesero' ? 'mesero' : 'cliente'; _capitan = null; _isPlanner = false;
+          // Si el acceso en data.accesos tiene rol de capitán/coordinador, entra con el mismo flujo completo de capitán
+          if (/^(capitan|coordinador)/.test(normNombre(acceso.rol))) {
+            _capitan = acceso.nombre || 'Capitán';
+            _capitanPermitidos = lista.map(function (e) { return e.id; });
+            _permitidos = []; _cliente = null; _dj = false;
+            _isPlanner = true;
+            history.replaceState(null, '', location.pathname);
+            applyMode();
+            _accesoListo = true;
+            gate.remove();
+            document.body.classList.remove('acceso-bloqueado');
+            toast('Sesión de capitán: ' + _capitan + '.', 'success');
+            listo();
+            return;
+          }
+          _cliente = ev.id; _dj = acceso.rol === 'dj'; _rolVista = acceso.rol === 'mesero' ? 'mesero' : 'cliente'; _capitan = null; _capitanPermitidos = []; _isPlanner = false;
           _permitidos = lista.map(function (e) { return e.id; });
           // Un solo evento: se abre directo. Varios (p. ej. un DJ en varias fiestas): se muestra la lista de SUS eventos
           if (lista.length === 1) history.replaceState(null, '', eventUrl(ev.id));
@@ -499,6 +522,7 @@
     pwd = String(pwd).trim();
     if (pwd === PLANNER_PASSWORD) {
       _capitan = null;
+      _capitanPermitidos = [];
       _isPlanner = true;
       applyMode();
       toast('Modo planner activado.', 'success');
@@ -509,6 +533,7 @@
     if (!cap) { toast('Contraseña incorrecta.', 'error'); return; }
     if (soloPlanner) { toast('Esta acción es solo para el planner.', 'warning'); return; }
     _capitan = cap.nombre;
+    _capitanPermitidos = [];
     _isPlanner = true;
     ajustarPermisoCapitan();
     applyMode();
@@ -739,7 +764,7 @@
         toast('Solo puedes ver tu evento.', 'warning');
         return null;
       }
-      if (_capitan && !asignadoA((row.data || {}).staff, _capitan)) {
+      if (_capitan && !esEventoDeCapitan(row.id, (row.data || {}).staff)) {
         setStatus('', '');
         toast('Este evento no te está asignado.', 'warning');
         return null;
@@ -967,7 +992,7 @@
       '<div class="venue-picker">' +
         '<div class="venue-picker-head"><h2>' + esc(_event.nombre) + '</h2></div>' +
         '<p>' + (fecha ? esc(fecha.charAt(0).toUpperCase() + fecha.slice(1)) + ' · ' : '') +
-          (_isPlanner ? (_capitan ? 'Sesión de capitán: <strong>' + esc(_capitan) + '</strong> (edición habilitada)' : 'Sesión de <strong>planner</strong>') : 'Estás en <strong>solo lectura</strong>') + '. ¿Qué quieres hacer?</p>' +
+          (_isPlanner ? (_capitan ? 'Sesión de capitán: <strong>' + esc(_capitan) + '</strong> (edición habilitada). ¿Qué deseas editar?' : 'Sesión de <strong>planner</strong>. ¿Qué quieres hacer?') : 'Estás en <strong>solo lectura</strong>. ¿Qué quieres hacer?') + '</p>' +
         (b.wifi_red || b.wifi_clave ? '<p class="wifi-aviso"><i class="fa-solid fa-wifi"></i> Wi-Fi para invitados: <strong>' + esc(b.wifi_red || '') + '</strong>' + (b.wifi_clave ? ' · Contraseña: <strong>' + esc(b.wifi_clave) + '</strong>' : '') + '</p>' : '') +
         '<div class="venue-grid">' +
           (_isPlanner && !esBodega() ? '<button class="venue-card" data-w="staff"><i class="fa-solid fa-user-tie"></i><strong>Staff y mesas</strong><span>Agrega meseros, asigna qué mesas atiende cada uno y revisa radios.</span></button>' : '') +
@@ -976,7 +1001,7 @@
           (_isPlanner && !esBodega() ? '<button class="venue-card" data-w="coord"><i class="fa-solid fa-clipboard-user"></i><strong>Coordinación</strong><span>Uniforme, revisión del equipo, resguardo, gastos y bitácora.</span></button>' : '') +
           (_isPlanner && !esBodega() ? '<button class="venue-card" data-w="vale"><i class="fa-solid fa-clipboard-check"></i><strong>Requisición</strong><span>Lista de material y vale de salida.</span></button>' : '') +
           (_isPlanner ? '' : '<button class="venue-card" data-w="editar"><i class="fa-solid fa-unlock"></i><strong>Editar (planner o capitán)</strong><span>Pide la contraseña de planner o de capitán.</span></button>') +
-          '<button class="venue-card venue-card-empty" data-w="inicio"><i class="fa-solid fa-house"></i><strong>Ir al inicio</strong><span>' + (_capitan ? 'Ver tus eventos asignados.' : 'Crear otro evento o abrir uno guardado.') + '</span></button>' +
+          '<button class="venue-card venue-card-empty" data-w="inicio"><i class="fa-solid ' + (_capitan ? 'fa-folder-open' : 'fa-house') + '"></i><strong>' + (_capitan ? 'Mis eventos' : 'Ir al inicio') + '</strong><span>' + (_capitan ? 'Volver a tus eventos asignados.' : 'Crear otro evento o abrir uno guardado.') + '</span></button>' +
         '</div>' +
       '</div>';
     document.body.appendChild(modal);
@@ -985,7 +1010,7 @@
     Array.prototype.forEach.call(modal.querySelectorAll('[data-w]'), function (btn) {
       btn.onclick = function () {
         var w = btn.getAttribute('data-w');
-        if (w === 'inicio') { close(); soltarEvento(); history.replaceState(null, '', location.pathname); openStartChooser(); return; }
+        if (w === 'inicio') { close(); soltarEvento(); history.replaceState(null, '', location.pathname); if (_capitan) document.body.classList.add('sin-eleccion'); openStartChooser(); return; }
         if (w === 'editar') { ensurePlanner(function () { close(); yaEligio(); if (_capitan) openEventWelcome(); else openPanel(); }); return; }
         close();
         yaEligio();
@@ -1001,6 +1026,8 @@
   function openStartChooser() {
     // (DJ y cliente: su evento lo decide la contraseña; abajo se abre directo)
     if (_permitidos.length) { yaEligio(); if (_permitidos.length === 1) goToEvent(_permitidos[0], openEventWelcome); else openEventsModal(); return; } // DJ y anfitrión: solo SUS eventos
+    // Capitán: al entrar va directo únicamente a la lista de sus eventos asignados
+    if (_capitan) { openEventsModal(); return; }
     var modal = document.createElement('div');
     modal.className = 'venue-picker-overlay';
     modal.innerHTML =
@@ -1062,30 +1089,33 @@
 
   function openEventsModal() {
     if (!client()) { toast('No hay conexión con Supabase.', 'error'); return; }
+    var soloCapitanInicio = !!(_capitan && !_event);
     var modal = document.createElement('div');
     modal.className = 'venue-picker-overlay';
     modal.innerHTML =
       '<div class="venue-picker">' +
-        '<div class="venue-picker-head"><h2>Eventos guardados</h2>' +
-        '<button class="venue-picker-close" title="Cerrar"><i class="fa-solid fa-xmark"></i></button></div>' +
-        '<p>Elige el evento. Si no recuerdas el nombre, búscalo por festejados, tipo de evento, fecha o salón.' + (_isPlanner ? '' : ' Para crear o editar se pide la contraseña de planner.') + '</p>' +
+        '<div class="venue-picker-head"><h2>' + (_capitan ? 'Hola, ' + esc(_capitan) + ' · Tus eventos asignados' : 'Eventos guardados') + '</h2>' +
+        (soloCapitanInicio ? '' : '<button class="venue-picker-close" title="Cerrar"><i class="fa-solid fa-xmark"></i></button>') + '</div>' +
+        '<p>' + (_capitan ? 'Elige el evento al que quieres entrar.' : 'Elige el evento. Si no recuerdas el nombre, búscalo por festejados, tipo de evento, fecha o salón.' + (_isPlanner ? '' : ' Para crear o editar se pide la contraseña de planner.')) + '</p>' +
         '<input class="form-input eventos-buscar" id="events-buscar" type="search" placeholder="Buscar: nombre, festejados, tipo, fecha o salón…">' +
         '<p class="eventos-cuenta" id="events-cuenta">Cargando eventos…</p>' +
         '<div class="venue-grid" id="events-grid">' +
-          '<button class="venue-card venue-card-empty" id="btn-new-event"><i class="fa-solid fa-plus"></i>' +
-          '<strong>Nuevo evento</strong><span>Empieza en blanco: primero el brief, luego el plano</span></button>' +
-          '<button class="venue-card venue-card-empty" id="btn-new-bodega"><i class="fa-solid fa-warehouse"></i>' +
-          '<strong>Nueva bodega</strong><span>Plano de bodega, sin brief</span></button>' +
+          (_capitan ? '' :
+            '<button class="venue-card venue-card-empty" id="btn-new-event"><i class="fa-solid fa-plus"></i>' +
+            '<strong>Nuevo evento</strong><span>Empieza en blanco: primero el brief, luego el plano</span></button>' +
+            '<button class="venue-card venue-card-empty" id="btn-new-bodega"><i class="fa-solid fa-warehouse"></i>' +
+            '<strong>Nueva bodega</strong><span>Plano de bodega, sin brief</span></button>') +
         '</div>' +
-        '<div class="usage-meter" id="usage-meter">Calculando espacio usado…</div>' +
+        (_capitan ? '' : '<div class="usage-meter" id="usage-meter">Calculando espacio usado…</div>') +
       '</div>';
     document.body.appendChild(modal);
     var close = function () { modal.remove(); };
     var cerrarSinElegir = function () { close(); if (!_event && _accesoListo) openStartChooser(); };
-    modal.querySelector('.venue-picker-close').onclick = cerrarSinElegir;
-    modal.onclick = function (e) { if (e.target === modal) cerrarSinElegir(); };
-    $('btn-new-event').onclick = function () { ensurePlanner(function () { yaEligio(); createEvent(); }, true); };
-    $('btn-new-bodega').onclick = function () { ensurePlanner(function () { close(); yaEligio(); createBodega(); }, true); };
+    var btnClose = modal.querySelector('.venue-picker-close');
+    if (btnClose) btnClose.onclick = cerrarSinElegir;
+    if (!soloCapitanInicio) modal.onclick = function (e) { if (e.target === modal) cerrarSinElegir(); };
+    if ($('btn-new-event')) $('btn-new-event').onclick = function () { ensurePlanner(function () { yaEligio(); createEvent(); }, true); };
+    if ($('btn-new-bodega')) $('btn-new-bodega').onclick = function () { ensurePlanner(function () { close(); yaEligio(); createBodega(); }, true); };
 
     client().from(TABLE).select('id,nombre,fecha_evento,venue_id,updated_at,modo:data->layout->>mode,' +
       'tipo:data->brief->>tipo_evento,tipoOtro:data->brief->>tipo_evento_otro,festejados:data->brief->>festejados,' +
@@ -1103,7 +1133,7 @@
           if (!res.data.length) grid.insertAdjacentHTML('beforeend', '<p class="vale-vacio">Esta contraseña no tiene eventos asignados.</p>');
         }
         if (_capitan) {
-          res.data = ordenCronologico(res.data.filter(function (ev) { return asignadoA(ev.staff, _capitan); }));
+          res.data = ordenCronologico(res.data.filter(function (ev) { return esEventoDeCapitan(ev.id, ev.staff); }));
           Array.prototype.forEach.call(grid.querySelectorAll('#btn-new-event, #btn-new-bodega'), function (b) { b.remove(); });
           if (!res.data.length) grid.insertAdjacentHTML('beforeend', '<p class="vale-vacio">No tienes eventos asignados. El planner debe registrarte como Capitán en el Staff del evento.</p>');
         }
@@ -1123,8 +1153,8 @@
             '<span>' + (evBodega ? 'Bodega' : esc(fecha) + (detalle ? ' · ' + esc(detalle) : '')) + '</span>' +
             (salon ? '<span class="evento-salon"><i class="fa-solid fa-location-dot"></i> ' + esc(salon) + '</span>' : '') +
             '<small>Editado ' + esc(new Date(ev.updated_at).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' })) + '</small>';
-          // El planner va directo al brief; capitanes y demás ven la bienvenida (Staff, brief, plano, coordinación…)
-          card.onclick = function () { closeModals(); yaEligio(); goToEvent(ev.id, function () { if (evBodega) return; if (_isPlanner && !_capitan) openPanel(); else openEventWelcome(); }); };
+          // El planner va directo al brief; el capitán elige primero el evento y luego qué desea editar
+          card.onclick = function () { closeModals(); if (!_capitan) yaEligio(); goToEvent(ev.id, function () { if (evBodega) { yaEligio(); return; } if (_isPlanner && !_capitan) openPanel(); else openEventWelcome(); }); };
           grid.appendChild(card);
         });
         var cuenta = $('events-cuenta'), buscar = $('events-buscar');
@@ -1136,12 +1166,13 @@
             c.style.display = si ? '' : 'none';
             if (si) visibles++;
           });
-          if (cuenta) cuenta.textContent = q ? visibles + ' de ' + res.data.length + ' eventos' : res.data.length + ' eventos guardados';
+          if (cuenta) cuenta.textContent = q ? visibles + ' de ' + res.data.length + ' eventos' : res.data.length + (_capitan ? (res.data.length === 1 ? ' evento asignado' : ' eventos asignados') : ' eventos guardados');
         };
         if (buscar) { buscar.oninput = filtrar; buscar.focus(); }
         filtrar();
       });
 
+    if (_capitan) return;
     client().rpc('maquetador_uso').then(function (res) {
       var el = $('usage-meter');
       if (!el) return;
@@ -2066,6 +2097,12 @@
 
     pedirAcceso(function () {
       var id = eventIdFromUrl();
+      if (_capitan) {
+        // Capitán: al entrar siempre ve primero únicamente sus eventos asignados; al elegir uno pregunta qué desea editar
+        if (id) history.replaceState(null, '', location.pathname);
+        openEventsModal();
+        return;
+      }
       if (id) {
         loadEvent(id).then(function (row) {
           if (!row) { history.replaceState(null, '', location.pathname); openStartChooser(); return; }
