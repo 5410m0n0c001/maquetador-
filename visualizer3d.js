@@ -2290,29 +2290,22 @@ window.Visualizer3D = (function () {
         if (elem.mesaConfig) {
           _addTablewareLine(group, -h/2 + 0.12, w, numChairs, elem.mesaConfig, Math.PI);
         }
-      } else if (elem.type === 'table_marble_square' && numChairs === 12) {
-        // Marble rectangular 12p: 4 per long side + 2 per short side (headboard)
-        _addChairsLine(group, -h/2 - 0.18, w - 0.2, 4, 0.75, Math.PI); // Top long side
-        _addChairsLine(group, h/2 + 0.18, w - 0.2, 4, 0.75, 0);        // Bottom long side
-        _addChairsLineZ(group, -w/2 - 0.18, h - 0.3, 2, 0.75, -Math.PI / 2); // Left headboard
-        _addChairsLineZ(group, w/2 + 0.18, h - 0.3, 2, 0.75, Math.PI / 2);   // Right headboard
+      } else if (elem.type === 'table_marble_square' && numChairs >= 6 && numChairs <= 12) {
+        // Marble rectangular (6–12p): lados largos + cabeceras exactas para que coincida con el número de invitados
+        var topN = numChairs >= 11 ? 4 : 3;
+        var botN = numChairs >= 11 ? 4 : 3;
+        var resto = numChairs - topN - botN;
+        var leftN = Math.ceil(resto / 2);
+        var rightN = Math.floor(resto / 2);
+        _addChairsLine(group, -h/2 - 0.18, w - 0.2, topN, 0.75, Math.PI);
+        _addChairsLine(group, h/2 + 0.18, w - 0.2, botN, 0.75, 0);
+        if (leftN > 0) _addChairsLineZ(group, -w/2 - 0.18, h - 0.3, leftN, 0.75, -Math.PI / 2);
+        if (rightN > 0) _addChairsLineZ(group, w/2 + 0.18, h - 0.3, rightN, 0.75, Math.PI / 2);
         if (elem.mesaConfig) {
-          _addTablewareLine(group, -h/2 + 0.12, w - 0.2, 4, elem.mesaConfig, Math.PI);
-          _addTablewareLine(group, h/2 - 0.12, w - 0.2, 4, elem.mesaConfig, 0);
-          _addTablewareLineZ(group, -w/2 + 0.12, h - 0.3, 2, elem.mesaConfig, -Math.PI / 2);
-          _addTablewareLineZ(group, w/2 - 0.12, h - 0.3, 2, elem.mesaConfig, Math.PI / 2);
-        }
-      } else if (elem.type === 'table_marble_square' && numChairs === 10) {
-        // Marble rectangular 10p: 3 per long side + 2 per short side (headboard)
-        _addChairsLine(group, -h/2 - 0.18, w - 0.2, 3, 0.75, Math.PI); // Top long side
-        _addChairsLine(group, h/2 + 0.18, w - 0.2, 3, 0.75, 0);        // Bottom long side
-        _addChairsLineZ(group, -w/2 - 0.18, h - 0.3, 2, 0.75, -Math.PI / 2); // Left headboard
-        _addChairsLineZ(group, w/2 + 0.18, h - 0.3, 2, 0.75, Math.PI / 2);   // Right headboard
-        if (elem.mesaConfig) {
-          _addTablewareLine(group, -h/2 + 0.12, w - 0.2, 3, elem.mesaConfig, Math.PI);
-          _addTablewareLine(group, h/2 - 0.12, w - 0.2, 3, elem.mesaConfig, 0);
-          _addTablewareLineZ(group, -w/2 + 0.12, h - 0.3, 2, elem.mesaConfig, -Math.PI / 2);
-          _addTablewareLineZ(group, w/2 - 0.12, h - 0.3, 2, elem.mesaConfig, Math.PI / 2);
+          _addTablewareLine(group, -h/2 + 0.12, w - 0.2, topN, elem.mesaConfig, Math.PI);
+          _addTablewareLine(group, h/2 - 0.12, w - 0.2, botN, elem.mesaConfig, 0);
+          if (leftN > 0) _addTablewareLineZ(group, -w/2 + 0.12, h - 0.3, leftN, elem.mesaConfig, -Math.PI / 2);
+          if (rightN > 0) _addTablewareLineZ(group, w/2 - 0.12, h - 0.3, rightN, elem.mesaConfig, Math.PI / 2);
         }
       } else if (shape === 'square' && numChairs === 10) {
         // Configuration: 3 chairs on left/right sides (Z axis), 2 chairs on top/bottom sides (X axis)
@@ -2330,14 +2323,15 @@ window.Visualizer3D = (function () {
           _addTablewareLineZ(group, w/2 - 0.12, h - 0.4, 3, elem.mesaConfig, Math.PI / 2);
         }
       } else {
-        // Standard rectangular table chairs & tableware on long edges
-        var chairsPerSide = Math.floor(numChairs / 2);
-        if (chairsPerSide > 0) {
-          _addChairsLine(group, -h/2 - 0.18, w, chairsPerSide, 0.75, Math.PI); // Side 1 (facing South/table center)
-          _addChairsLine(group, h/2 + 0.18, w, chairsPerSide, 0.75, 0); // Side 2 (facing North/table center)
+        // Standard rectangular table chairs & tableware on long edges (conserva sillas impares)
+        var side1 = Math.ceil(numChairs / 2);
+        var side2 = Math.floor(numChairs / 2);
+        if (side1 > 0) {
+          _addChairsLine(group, -h/2 - 0.18, w, side1, 0.75, Math.PI); // Side 1 (facing South/table center)
+          if (side2 > 0) _addChairsLine(group, h/2 + 0.18, w, side2, 0.75, 0); // Side 2 (facing North/table center)
           if (elem.mesaConfig) {
-            _addTablewareLine(group, -h/2 + 0.12, w, chairsPerSide, elem.mesaConfig, Math.PI);
-            _addTablewareLine(group, h/2 - 0.12, w, chairsPerSide, elem.mesaConfig, 0);
+            _addTablewareLine(group, -h/2 + 0.12, w, side1, elem.mesaConfig, Math.PI);
+            if (side2 > 0) _addTablewareLine(group, h/2 - 0.12, w, side2, elem.mesaConfig, 0);
           }
         }
       }
