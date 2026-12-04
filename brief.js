@@ -20,7 +20,8 @@
   // y no ven presupuesto, pagos, contrato, seguimiento ni datos del cliente.
   var CAPITANES = [
     { nombre: 'Isis Uribe', clave: 'Primavera2.0', foto: 'assets/perfil-isis.jpg' },
-    { nombre: 'Cristian', clave: 'Primavera3.1416', foto: 'assets/perfil-cristian.jpg' }
+    { nombre: 'Cristian', clave: 'Primavera3.1416', foto: 'assets/perfil-cristian.jpg' },
+    { nombre: 'Eloisa', clave: 'PrimaveraH', foto: 'assets/perfil-eloisa.jpg' }
   ];
   // Fotos de perfil por nombre (aplican a Admin, Planners, Capitanes y DJs)
   var PERFIL_FOTOS = [
