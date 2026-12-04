@@ -500,7 +500,7 @@
       var cap = CAPITANES.find(function (c) { return c.clave === pwd; });
       if (pwd === ADMIN_PASSWORD) {
         _isAdmin = true; _capitan = null; _capitanPermitidos = [];
-        _perfil = { nombre: 'Alex', rol: 'Admin', foto: 'assets/perfil-alex.jpg' };
+        _perfil = { nombre: 'Alex Salomón', rol: 'Admin', foto: 'assets/perfil-alex.jpg' };
       } else if (pwd === PLANNER_PASSWORD) {
         _isAdmin = false; _capitan = null; _capitanPermitidos = [];
         _perfil = { nombre: 'Jessy y Richard', rol: 'Planner', foto: 'assets/perfil-jessy-richard.jpg' };
@@ -543,15 +543,15 @@
           var nomAcc = acceso.nombre || (_dj && pwd === 'DJ' ? 'DJ Alfred' : _dj ? 'DJ' : _rolVista === 'mesero' ? 'Meseros' : 'Anfitriones');
           _perfil = { nombre: nomAcc, rol: _dj ? 'DJ' : _rolVista === 'mesero' ? 'Meseros' : 'Anfitrión', foto: fotoDeNombre(nomAcc + (pwd === 'DJ' ? ' Alfred' : '')) };
           _permitidos = lista.map(function (e) { return e.id; });
-          // Un solo evento: se abre directo. Varios (p. ej. un DJ en varias fiestas): se muestra la lista de SUS eventos
-          if (lista.length === 1) history.replaceState(null, '', eventUrl(ev.id));
-          else { _cliente = null; history.replaceState(null, '', location.pathname); }
-          applyMode();
-          _accesoListo = true;
-          gate.remove();
-          document.body.classList.remove('acceso-bloqueado');
-          toast((_dj ? 'Perfil DJ: ' : 'Bienvenida: ') + ev.nombre + ' (solo ver).', 'success');
-          listo();
+      // Todos los perfiles entran primero a la lista de eventos a los que tienen acceso
+      _cliente = null;
+      history.replaceState(null, '', location.pathname);
+      applyMode();
+      _accesoListo = true;
+      gate.remove();
+      document.body.classList.remove('acceso-bloqueado');
+      toast((_dj ? 'Perfil DJ: ' : 'Bienvenida: ') + nomAcc + '.', 'success');
+      listo();
         });
         return;
       }
@@ -574,10 +574,10 @@
       _isAdmin = true;
       _capitan = null;
       _capitanPermitidos = [];
-      _perfil = { nombre: 'Alex', rol: 'Admin', foto: 'assets/perfil-alex.jpg' };
+      _perfil = { nombre: 'Alex Salomón', rol: 'Admin', foto: 'assets/perfil-alex.jpg' };
       _isPlanner = true;
       applyMode();
-      toast('Sesión Admin: Alex (acceso total).', 'success');
+      toast('Sesión Admin: Alex Salomón (acceso total).', 'success');
       next();
       return;
     }
@@ -977,6 +977,15 @@
     return /^https?:\/\//i.test(u) ? u : '';
   }
 
+  function irAlInicio() {
+    closePanel();
+    closeModals();
+    soltarEvento();
+    history.replaceState(null, '', location.pathname);
+    document.body.classList.add('sin-eleccion');
+    openEventsModal();
+  }
+
   function updateEventBar() {
     var name = $('event-name');
     var has = !!_event;
@@ -984,9 +993,15 @@
       name.textContent = has ? _event.nombre : '';
       name.classList.toggle('hidden', !has);
     }
+    // Botón Inicio: visible para Admin, Planner, Coordinador y Capitán (y DJ con varios eventos) para cambiar de proyecto
+    var inicioBtn = $('btn-inicio');
+    if (inicioBtn) inicioBtn.classList.toggle('hidden', !(_isPlanner || _capitan || _permitidos.length > 0));
     // El planner siempre ve "Brief" (si no hay evento, lo crea); los demás solo dentro de un evento
     var brief = $('btn-brief');
     if (brief) brief.classList.toggle('hidden', esBodega() || (!has && !_isPlanner));
+    // Ficha técnica PDF: accesible directamente desde el plano cuando hay evento abierto
+    var fichaBtn = $('btn-ficha-pdf');
+    if (fichaBtn) fichaBtn.classList.toggle('hidden', !has || esBodega() || _dj);
     var share = $('btn-share-event');
     if (share) share.classList.toggle('hidden', !has);
     // Vale de salida: el planner lo arma; los demás lo ven e imprimen cuando ya tiene artículos
@@ -1049,42 +1064,48 @@
     Array.prototype.forEach.call(document.querySelectorAll('.venue-picker-overlay'), function (m) { m.remove(); });
   }
 
-  // ── Bienvenida al abrir el enlace de un evento: ¿qué quieres ver? ──
+  // ── Bienvenida al abrir un evento: ¿qué quieres hacer? ──
   function openEventWelcome() {
-    // DJ y cliente: solo eligen entre el plano en 3D (pantalla completa) y el minuto a minuto
+    // DJ y cliente: eligen entre el plano en 3D y el minuto a minuto
     if (_dj || _permitidos.length) { yaEligio(); if (window.PEGDJ) window.PEGDJ.elegir(); return; }
     var b = _event.data.brief || {};
+    var reps = (_event.data.coordinacion && Array.isArray(_event.data.coordinacion.reportes)) ? _event.data.coordinacion.reportes : [];
     var fecha = b.fecha_evento ? new Date(b.fecha_evento + 'T12:00:00').toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '';
+    var esFull = _isPlanner && !_capitan;
     var modal = document.createElement('div');
     modal.className = 'venue-picker-overlay';
     modal.innerHTML =
       '<div class="venue-picker">' +
-        '<div class="venue-picker-head"><div class="perfil-head">' + avatarHtml(_perfil, 'md') + '<h2>' + esc(_event.nombre) + '</h2></div></div>' +
+        '<div class="venue-picker-head"><div class="perfil-head">' + avatarHtml(_perfil, 'md') + '<div><h2>' + esc(_event.nombre) + '</h2>' +
+        (_isAdmin ? '<span class="perfil-rol-badge">Admin · acceso total</span>' : _perfil && _perfil.rol ? '<span class="perfil-rol-badge">' + esc(_perfil.rol) + '</span>' : '') + '</div></div></div>' +
         '<p>' + (fecha ? esc(fecha.charAt(0).toUpperCase() + fecha.slice(1)) + ' · ' : '') +
-          (_isPlanner ? (_isAdmin ? 'Sesión <strong>Admin: ' + esc((_perfil && _perfil.nombre) || 'Alex') + '</strong>. ¿Qué quieres hacer?' : _capitan ? 'Sesión de capitán: <strong>' + esc(_capitan) + '</strong> (edición habilitada). ¿Qué deseas editar?' : 'Sesión de <strong>' + esc((_perfil && _perfil.nombre) || 'planner') + '</strong>. ¿Qué quieres hacer?') : 'Estás en <strong>solo lectura</strong>. ¿Qué quieres hacer?') + '</p>' +
+          (_isPlanner ? (_isAdmin ? 'Sesión <strong>Admin: ' + esc((_perfil && _perfil.nombre) || 'Alex Salomón') + '</strong>. ¿Qué deseas hacer?' : _capitan ? 'Sesión de capitán: <strong>' + esc(_capitan) + '</strong> (edición habilitada). ¿Qué deseas hacer?' : 'Sesión de <strong>' + esc((_perfil && _perfil.nombre) || 'planner') + '</strong>. ¿Qué deseas hacer?') : 'Estás en <strong>solo lectura</strong>. ¿Qué quieres hacer?') + '</p>' +
         (b.wifi_red || b.wifi_clave ? '<p class="wifi-aviso"><i class="fa-solid fa-wifi"></i> Wi-Fi para invitados: <strong>' + esc(b.wifi_red || '') + '</strong>' + (b.wifi_clave ? ' · Contraseña: <strong>' + esc(b.wifi_clave) + '</strong>' : '') + '</p>' : '') +
         '<div class="venue-grid">' +
-          (_isPlanner && !esBodega() ? '<button class="venue-card" data-w="staff"><i class="fa-solid fa-user-tie"></i><strong>Staff y mesas</strong><span>Agrega meseros, asigna qué mesas atiende cada uno y revisa radios.</span></button>' : '') +
+          '<button class="venue-card" data-w="brief"><i class="fa-solid fa-clipboard-list"></i><strong>' + (_isPlanner ? 'Llenar / editar Brief' : 'Ver el brief') + '</strong><span>' + (_isPlanner ? 'Datos del evento, menú, montaje, minuto a minuto y fotos.' : 'Datos del evento, minuto a minuto y fotos del montaje.') + '</span></button>' +
+          '<button class="venue-card" data-w="plano"><i class="fa-solid fa-map-location-dot"></i><strong>' + (_isPlanner ? 'Maquetar / ver Plano (2D y 3D)' : 'Ver el plano') + '</strong><span>' + (_isPlanner ? 'Editar o visualizar la distribución del salón en 2D y 3D.' : 'Distribución del salón en 2D y 3D.') + '</span></button>' +
+          (!esBodega() ? '<button class="venue-card" data-w="ficha"><i class="fa-solid fa-file-pdf"></i><strong>Ficha Técnica PDF</strong><span>Abre la ficha completa lista para revisar o imprimir.</span></button>' : '') +
           (_isPlanner && !esBodega() ? '<button class="venue-card" data-w="invitados"><i class="fa-solid fa-users"></i><strong>Invitados por mesa</strong><span>Agrega, edita o mueve invitados entre mesas del plano.</span></button>' : '') +
-          '<button class="venue-card" data-w="brief"><i class="fa-solid fa-clipboard-list"></i><strong>' + (_isPlanner ? 'Brief y minuto a minuto' : 'Ver el brief') + '</strong><span>' + (_isPlanner ? 'Ver y editar datos del evento, minuto a minuto y fotos del montaje.' : 'Datos del evento, minuto a minuto y fotos del montaje.') + '</span></button>' +
-          '<button class="venue-card" data-w="plano"><i class="fa-solid fa-map-location-dot"></i><strong>' + (_isPlanner ? 'Plano (2D y 3D)' : 'Ver el plano') + '</strong><span>' + (_isPlanner ? 'Ver y editar la distribución del salón en 2D y 3D.' : 'Distribución del salón en 2D y 3D.') + '</span></button>' +
-          (_isPlanner && !esBodega() ? '<button class="venue-card" data-w="coord"><i class="fa-solid fa-clipboard-user"></i><strong>Coordinación</strong><span>Uniforme, revisión del equipo, resguardo, gastos y bitácora.</span></button>' : '') +
+          (_isPlanner && !esBodega() ? '<button class="venue-card" data-w="staff"><i class="fa-solid fa-user-tie"></i><strong>Staff y mesas</strong><span>Registra capitán y meseros, asigna mesas y radios.</span></button>' : '') +
+          (_isPlanner && !esBodega() ? '<button class="venue-card" data-w="coord"><i class="fa-solid fa-satellite-dish"></i><strong>Coordinación · Reporte c/2h</strong><span>' + (reps.length ? reps.length + ' reporte(s) registrado(s) · ' : 'Sin reportes aún · ') + 'Avance cada 2 h, equipo, gastos y bitácora.</span></button>' : '') +
           (_isPlanner && !esBodega() ? '<button class="venue-card" data-w="vale"><i class="fa-solid fa-clipboard-check"></i><strong>Requisición</strong><span>Lista de material y vale de salida.</span></button>' : '') +
+          (esFull ? '<button class="venue-card" data-w="bodega"><i class="fa-solid fa-warehouse"></i><strong>Maquetar bodega</strong><span>Repisas, islas de mesas, pisos y vehículos, sin brief.</span></button>' : '') +
           (_isPlanner ? '' : '<button class="venue-card" data-w="editar"><i class="fa-solid fa-unlock"></i><strong>Editar (planner o capitán)</strong><span>Pide la contraseña de planner o de capitán.</span></button>') +
-          '<button class="venue-card venue-card-empty" data-w="inicio"><i class="fa-solid ' + (_capitan ? 'fa-folder-open' : 'fa-house') + '"></i><strong>' + (_capitan ? 'Mis eventos' : 'Ir al inicio') + '</strong><span>' + (_capitan ? 'Volver a tus eventos asignados.' : 'Crear otro evento o abrir uno guardado.') + '</span></button>' +
+          '<button class="venue-card venue-card-empty" data-w="inicio"><i class="fa-solid fa-arrow-left-long"></i><strong>Abrir otro evento</strong><span>Volver al inicio para elegir otro proyecto.</span></button>' +
         '</div>' +
       '</div>';
     document.body.appendChild(modal);
-    // Obligatorio: no se cierra con la X ni con clic afuera; se elige una opción
     var close = function () { modal.remove(); };
     Array.prototype.forEach.call(modal.querySelectorAll('[data-w]'), function (btn) {
       btn.onclick = function () {
         var w = btn.getAttribute('data-w');
-        if (w === 'inicio') { close(); soltarEvento(); history.replaceState(null, '', location.pathname); if (_capitan) document.body.classList.add('sin-eleccion'); openStartChooser(); return; }
-        if (w === 'editar') { ensurePlanner(function () { close(); yaEligio(); if (_capitan) openEventWelcome(); else openPanel(); }); return; }
+        if (w === 'inicio') { close(); irAlInicio(); return; }
+        if (w === 'bodega') { ensurePlanner(function () { close(); yaEligio(); createBodega(); }, true); return; }
+        if (w === 'editar') { ensurePlanner(function () { close(); yaEligio(); openEventWelcome(); }); return; }
         close();
         yaEligio();
         if (w === 'brief') openPanel();
+        else if (w === 'ficha' && window.App && window.App.exportPDF) window.App.exportPDF();
         else if (w === 'staff' && window.PEGStaff) window.PEGStaff.abrir();
         else if (w === 'invitados' && window.PEGInvitados) window.PEGInvitados.abrir();
         else if (w === 'coord' && window.PEGCoordinacion) window.PEGCoordinacion.abrir();
@@ -1093,47 +1114,9 @@
     });
   }
 
-  // ── Pantalla de inicio: ¿brief o maquetar? ────────────────
+  // ── Pantalla de inicio unificada: todos los perfiles ven primero los eventos a los que tienen acceso ──
   function openStartChooser() {
-    // (DJ y cliente: su evento lo decide la contraseña; abajo se abre directo)
-    if (_permitidos.length) { yaEligio(); if (_permitidos.length === 1) goToEvent(_permitidos[0], openEventWelcome); else openEventsModal(); return; } // DJ y anfitrión: solo SUS eventos
-    // Capitán: al entrar va directo únicamente a la lista de sus eventos asignados
-    if (_capitan) { openEventsModal(); return; }
-    var modal = document.createElement('div');
-    modal.className = 'venue-picker-overlay';
-    modal.innerHTML =
-      '<div class="venue-picker start-chooser">' +
-        '<div class="venue-picker-head"><div class="perfil-head">' + avatarHtml(_perfil, 'lg') + '<div><h2>' + (_perfil && _perfil.nombre ? 'Hola, ' + esc(_perfil.nombre) : '¿Qué quieres hacer primero?') + '</h2>' +
-        (_isAdmin ? '<span class="perfil-rol-badge">Admin · acceso total</span>' : _perfil && _perfil.rol ? '<span class="perfil-rol-badge">' + esc(_perfil.rol) + '</span>' : '') + '</div></div></div>' +
-        '<p>Puedes empezar por cualquiera: el brief y el plano quedan guardados en el mismo evento.</p>' +
-        '<div class="venue-grid">' + (_capitan ? '' :
-          '<button class="venue-card" data-go="brief"><i class="fa-solid fa-clipboard-list"></i>' +
-            '<strong>Llenar el brief</strong><span>Cuestionario del evento con el cliente: datos, menú, montaje, minuto a minuto y fotos.</span></button>' +
-          '<button class="venue-card" data-go="maquetar"><i class="fa-solid fa-map-location-dot"></i>' +
-            '<strong>Maquetar</strong><span>Elige un salón ya maquetado o empieza desde cero.</span></button>' +
-          '<button class="venue-card" data-go="bodega"><i class="fa-solid fa-warehouse"></i>' +
-            '<strong>Maquetar bodega</strong><span>Repisas, islas de mesas, pisos, vehículos y más, sin brief.</span></button>') +
-          '<button class="venue-card venue-card-empty" data-go="abrir"><i class="fa-solid fa-folder-open"></i>' +
-            '<strong>Abrir un evento</strong><span>Continúa un evento o una bodega guardada.</span></button>' +
-        '</div>' +
-      '</div>';
-    document.body.appendChild(modal);
-    // Obligatorio: no se cierra con la X ni con clic afuera; se elige una opción
-    var close = function () { modal.remove(); };
-    Array.prototype.forEach.call(modal.querySelectorAll('[data-go]'), function (btn) {
-      btn.onclick = function () {
-        var go = btn.getAttribute('data-go');
-        if (go === 'abrir') { close(); openEventsModal(); return; }
-        ensurePlanner(function () {
-          close();
-          yaEligio();
-          if (go === 'brief') createEvent();
-          else if (go === 'bodega') createBodega();
-          else if (go === 'maquetar') { soltarEvento(); history.replaceState(null, '', location.pathname); if (window.App && window.App.openVenuePicker) window.App.openVenuePicker(); }
-          else openEventsModal();
-        }, true);
-      };
-    });
+    openEventsModal();
   }
 
   function shareEvent() {
@@ -1159,92 +1142,563 @@
     return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   }
 
+  // ── Diagnóstico por evento (para panel ejecutivo de Planners y Alex Salomón) ──
+  function analizarEvento(ev) {
+    var d = ev.data || {};
+    var b = d.brief || {};
+    var layout = d.layout || {};
+    var els = Array.isArray(layout.elements) ? layout.elements : [];
+    var esBod = layout.mode === 'bodega';
+    var esPrueba = /\b(prueba|test|demo)\b/i.test(ev.nombre || '');
+    var fechaStr = ev.fecha_evento || b.fecha_evento || '';
+    var hoyD = new Date(); hoyD.setHours(0, 0, 0, 0);
+    var diasFaltan = null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(fechaStr)) {
+      var evD = new Date(fechaStr + 'T00:00:00');
+      diasFaltan = Math.round((evD.getTime() - hoyD.getTime()) / 86400000);
+    }
+    var cuentaRegresiva = diasFaltan == null ? 'Sin fecha'
+      : diasFaltan === 0 ? '¡Hoy!'
+      : diasFaltan === 1 ? 'Mañana'
+      : diasFaltan > 1 ? 'En ' + diasFaltan + ' días'
+      : diasFaltan === -1 ? 'Ayer'
+      : 'Hace ' + Math.abs(diasFaltan) + ' días';
+    var urgencia = diasFaltan == null ? 'sin_fecha'
+      : diasFaltan < 0 ? 'pasado'
+      : diasFaltan <= 3 ? 'urgente'
+      : diasFaltan <= 14 ? 'pronto' : 'normal';
+
+    var inv = parseInt(b.invitados, 10) || 0;
+    var C = window.PEGCalculo;
+    var L = C ? C.lugares(els, inv) : { banquete: [], principal: [], total: 0 };
+    var totalMesas = (L.banquete ? L.banquete.length : 0);
+    var totalLugares = L.total || 0;
+
+    // 1. Incongruencias (plano vs invitados, servicios faltantes, lista de invitados vs sillas, requisición)
+    var incongruencias = [];
+    if (!esBod) {
+      if (C && C.diferencias) {
+        C.diferencias(ev, els).forEach(function (df) { if (df && df.texto) incongruencias.push(df.texto); });
+      }
+      // Incongruencias en listas de invitados de mesas
+      var invEnMesas = 0, mesasConLista = 0, mesasDescuadradas = 0;
+      (L.banquete || []).concat(L.principal || []).forEach(function (m) {
+        var lista = m.mesaConfig && Array.isArray(m.mesaConfig.invitados) ? m.mesaConfig.invitados : [];
+        if (lista.length) {
+          mesasConLista++;
+          var suma = lista.reduce(function (s, p) { return s + (parseInt(p.pases, 10) || 1); }, 0);
+          invEnMesas += suma;
+          var ch = parseInt(m.chairs, 10) || 0;
+          if (ch && suma !== ch) mesasDescuadradas++;
+        }
+      });
+      if (mesasDescuadradas > 0) {
+        incongruencias.push('Lista de invitados: ' + mesasDescuadradas + ' mesa(s) tienen diferente número de invitados que de sillas.');
+      }
+      if (mesasConLista > 0 && inv > 0 && invEnMesas !== inv) {
+        incongruencias.push('Invitados en mesas: hay ' + invEnMesas + ' asignados y el brief indica ' + inv + '.');
+      }
+      // Incongruencias entre requisición guardada y cálculo del plano
+      var vale = d.vale || {};
+      var valeItems = Array.isArray(vale.items) ? vale.items : [];
+      var reqDesfasadas = 0, reqPorConfirmar = 0;
+      if (valeItems.length && C && C.calcular) {
+        var calcRes = C.calcular(ev);
+        var calcMap = {};
+        (calcRes.items || []).forEach(function (ci) { calcMap[normNombre(ci.nombre)] = ci.cant; });
+        valeItems.forEach(function (vi) {
+          if (vi.cant === '' || vi.cant == null) { reqPorConfirmar++; return; }
+          var k = normNombre(vi.nombre);
+          if (calcMap[k] !== undefined && calcMap[k] !== '' && parseInt(calcMap[k], 10) !== parseInt(vi.cant, 10)) {
+            reqDesfasadas++;
+          }
+        });
+      }
+      if (reqDesfasadas > 0) {
+        incongruencias.push('Requisición: ' + reqDesfasadas + ' artículo(s) no coinciden con las cantidades del plano.');
+      }
+    }
+
+    // 2. Datos faltantes en el evento
+    var faltantes = [];
+    if (!esBod) {
+      if (!fechaStr) faltantes.push('Sin fecha del evento');
+      if (!inv) faltantes.push('Sin número de invitados');
+      if (!b.venue_red && !b.venue_externo && !layout.venueId) faltantes.push('Sin salón / venue definido');
+      if (!b.hora_inicio) faltantes.push('Sin hora de inicio');
+      var tieneMenu = !!(b.proteina || (b.tiempos_menu && Object.keys(b.tiempos_menu).length));
+      if (!tieneMenu) faltantes.push('Sin menú definido');
+      var tieneMontaje = !!((d.montaje && d.montaje.nombre) || b.manteleria || b.vajilla_color);
+      if (!tieneMontaje) faltantes.push('Sin montaje capturado');
+      var tieneMinuto = Array.isArray(d.minuto) && d.minuto.length > 0;
+      if (!tieneMinuto) faltantes.push('Sin minuto a minuto');
+      if (!totalMesas) faltantes.push('Sin mesas en el plano');
+      var hayListaInv = (L.banquete || []).some(function (m) { return m.mesaConfig && Array.isArray(m.mesaConfig.invitados) && m.mesaConfig.invitados.length > 0; });
+      if (inv > 0 && !hayListaInv) faltantes.push('Falta lista de invitados asignada por mesa');
+      if (!d.vale || !Array.isArray(d.vale.items) || !d.vale.items.length) faltantes.push('Requisición sin generar');
+      (d.proveedores || []).forEach(function (p) {
+        if (p.servicio && !p.nombre) faltantes.push('Proveedor sin nombre: ' + p.servicio);
+      });
+    }
+
+    // 3. Pendientes por confirmar
+    var pendientes = [];
+    if (!esBod) {
+      var seenP = {};
+      var addP = function (txt) {
+        var s = String(txt || '').trim();
+        if (!s || seenP[s]) return;
+        seenP[s] = true;
+        pendientes.push(s);
+      };
+      (d.pendientesAnfitrion || []).forEach(function (p) { addP('Anfitrión: ' + p); });
+      ((d.vale && d.vale.pendientes) || []).forEach(addP);
+      ((d.vale && d.vale.items) || []).forEach(function (vi) {
+        if (vi.cant === '' || vi.cant == null) addP('Por confirmar en requisición: ' + vi.nombre);
+      });
+      if (/por confirmar|por definir/i.test(b.observaciones || '')) {
+        addP('Notas en observaciones con elementos "por confirmar / por definir".');
+      }
+    }
+
+    // 4. Personal / Staff
+    var st = Array.isArray(d.staff) ? d.staff : [];
+    var capitanes = st.filter(function (p) { return /^(capitan|coordinador)/.test(normNombre(p.rol)); });
+    var meseros = st.filter(function (p) { return /mesero/.test(normNombre(p.rol)); });
+    var sugeridosMeseros = inv ? Math.max(2, Math.ceil(inv / 20)) : (totalMesas ? Math.max(2, Math.ceil(totalMesas / 2)) : 0);
+    var staffCompleto = !esBod && capitanes.length > 0 && (sugeridosMeseros === 0 || meseros.length >= sugeridosMeseros);
+    var mesasConMesero = {};
+    meseros.forEach(function (m) { (m.mesas || []).forEach(function (n) { mesasConMesero[String(n)] = true; }); });
+    var mesasSinMesero = (meseros.length > 0 && totalMesas > 0)
+      ? (L.banquete || []).filter(function (m) { var mn = m.mesaConfig && m.mesaConfig.mesaNum; return mn && !mesasConMesero[String(mn)]; }).length
+      : 0;
+    if (mesasSinMesero > 0) incongruencias.push('Staff: ' + mesasSinMesero + ' mesa(s) sin mesero asignado.');
+
+    var staffTexto = esBod ? 'N/A'
+      : staffCompleto ? 'Completo (' + capitanes.length + ' cap., ' + meseros.length + ' meseros)'
+      : !st.length ? 'Sin personal registrado (sug. ' + sugeridosMeseros + ' meseros)'
+      : (!capitanes.length ? 'Falta capitán · ' : '') + meseros.length + '/' + sugeridosMeseros + ' meseros';
+
+    // 5. Reportes cada 2 horas y novedades de coordinación
+    var coord = d.coordinacion || {};
+    var reportes2h = (Array.isArray(coord.reportes) ? coord.reportes : []).slice().sort(function (a, c) { return (c.ts || 0) - (a.ts || 0); });
+    var bitacoraInc = (Array.isArray(coord.bitacora) ? coord.bitacora : []).filter(function (n) { return n && (n.texto || '').trim(); });
+    var ultimoRep = reportes2h[0] || null;
+    var minsDesdeRep = ultimoRep && ultimoRep.ts ? Math.round((Date.now() - ultimoRep.ts) / 60000) : null;
+    var tieneNovedad = reportes2h.some(function (r) { return r.estado === 'incidente' || r.estado === 'atencion'; })
+      || bitacoraInc.some(function (n) { return /incidente|eventualidad/i.test(n.tipo || ''); });
+    var esDiaEvento = diasFaltan === 0;
+    var faltaReporte2h = esDiaEvento && (minsDesdeRep == null || minsDesdeRep >= 120);
+
+    // 6. Porcentajes por eje (para las gráficas animadas)
+    var briefCampos = [!!fechaStr, !!inv, !!(b.venue_red || b.venue_externo || layout.venueId), !!b.hora_inicio,
+      !!(b.proteina || (b.tiempos_menu && Object.keys(b.tiempos_menu).length)),
+      !!((d.montaje && d.montaje.nombre) || b.manteleria),
+      Array.isArray(d.minuto) && d.minuto.length > 0];
+    var briefPct = Math.round(briefCampos.filter(Boolean).length / briefCampos.length * 100);
+    var planoPct = !totalMesas ? 0 : (inv && totalLugares === inv && !incongruencias.some(function (x) { return /plano|lugares/i.test(x); }) ? 100 : 70);
+    var invPct = !inv ? 0 : (function () {
+      var mesasLista = (L.banquete || []).concat(L.principal || []);
+      var asignados = mesasLista.reduce(function (s, m) {
+        var l = m.mesaConfig && Array.isArray(m.mesaConfig.invitados) ? m.mesaConfig.invitados : [];
+        return s + l.reduce(function (a, p) { return a + (parseInt(p.pases, 10) || 1); }, 0);
+      }, 0);
+      return Math.min(100, Math.round(asignados / inv * 100));
+    })();
+    var reqPct = !(d.vale && d.vale.items && d.vale.items.length) ? 0
+      : Math.max(25, 100 - Math.min(60, pendientes.length * 3) - (incongruencias.some(function (x) { return /requisici/i.test(x); }) ? 25 : 0));
+    var staffPct = !sugeridosMeseros ? (capitanes.length ? 100 : 0)
+      : Math.min(100, Math.round(((capitanes.length ? 30 : 0) + Math.min(1, meseros.length / sugeridosMeseros) * 70)));
+    var score = esBod ? 100 : Math.round((briefPct * 0.25) + (planoPct * 0.25) + (invPct * 0.15) + (reqPct * 0.15) + (staffPct * 0.20));
+
+    // 7. Clasificación de estado
+    var estado = 'activo';
+    if (esBod || esPrueba) estado = 'inactivo';
+    else if (diasFaltan != null && diasFaltan < 0) estado = 'celebrado';
+    else if (!fechaStr || !inv || !totalMesas || briefPct < 55) estado = 'incompleto';
+
+    return {
+      esBod: esBod, esPrueba: esPrueba, estado: estado,
+      fechaStr: fechaStr, diasFaltan: diasFaltan, cuentaRegresiva: cuentaRegresiva, urgencia: urgencia,
+      invitados: inv, lugares: totalLugares, mesas: totalMesas,
+      score: score, ejes: { brief: briefPct, plano: planoPct, invitados: invPct, req: reqPct, staff: staffPct },
+      faltantes: faltantes, incongruencias: incongruencias, pendientes: pendientes,
+      staff: { completo: staffCompleto, capitanes: capitanes.length, meseros: meseros.length, sugeridos: sugeridosMeseros, texto: staffTexto },
+      reportes2h: reportes2h, bitacoraInc: bitacoraInc, ultimoRep: ultimoRep, minsDesdeRep: minsDesdeRep,
+      tieneNovedad: tieneNovedad, faltaReporte2h: faltaReporte2h
+    };
+  }
+
+  function archivarEvento(ev, onDone) {
+    if (!_isAdmin || !client()) return;
+    if (!confirm('¿Eliminar "' + ev.nombre + '" de la lista de eventos? (Se archivará de forma segura en la base de datos).')) return;
+    var nuevoData = Object.assign({}, ev.data || {}, { archivado: true, archivadoEn: new Date().toISOString() });
+    client().from(TABLE).update({ data: nuevoData }).eq('id', ev.id).then(function (res) {
+      if (res.error) { toast('No se pudo eliminar: ' + res.error.message, 'error'); return; }
+      toast('Evento eliminado de la lista: ' + ev.nombre + '.', 'success');
+      if (onDone) onDone();
+    });
+  }
+
   function openEventsModal() {
     if (!client()) { toast('No hay conexión con Supabase.', 'error'); return; }
-    var soloCapitanInicio = !!(_capitan && !_event);
+    closeModals();
+    var esEjecutivo = !!(_isPlanner && !_capitan); // Admin (Alex Salomón) y Planners (Jessy y Richard)
+    var sinEventoAtras = !_event;
     var modal = document.createElement('div');
     modal.className = 'venue-picker-overlay';
+    var saludo = _perfil && _perfil.nombre
+      ? 'Hola, ' + esc(_perfil.nombre)
+      : (_capitan ? 'Hola, ' + esc(_capitan) : 'Eventos guardados');
+    var subtitulo = esEjecutivo
+      ? 'Panel de control y eventos: revisa fechas, avances, pendientes, incongruencias, personal y reportes cada 2 horas.'
+      : _capitan
+        ? 'Elige uno de tus eventos asignados para ver qué deseas editar o enviar tu reporte cada 2 horas.'
+        : 'Elige el evento al que tienes acceso para continuar.';
+
     modal.innerHTML =
-      '<div class="venue-picker">' +
-        '<div class="venue-picker-head"><div class="perfil-head">' + avatarHtml(_perfil, 'md') + '<h2>' + (_capitan ? 'Hola, ' + esc(_capitan) + ' · Tus eventos asignados' : _dj && _perfil ? esc(_perfil.nombre) + ' · Tus eventos' : 'Eventos guardados') + '</h2></div>' +
-        (soloCapitanInicio ? '' : '<button class="venue-picker-close" title="Cerrar"><i class="fa-solid fa-xmark"></i></button>') + '</div>' +
-        '<p>' + (_capitan ? 'Elige el evento al que quieres entrar.' : 'Elige el evento. Si no recuerdas el nombre, búscalo por festejados, tipo de evento, fecha o salón.' + (_isPlanner ? '' : ' Para crear o editar se pide la contraseña de planner.')) + '</p>' +
+      '<div class="venue-picker' + (esEjecutivo ? ' exec-modal' : '') + '">' +
+        '<div class="venue-picker-head">' +
+          '<div class="perfil-head">' + avatarHtml(_perfil, 'md') +
+            '<div><h2>' + saludo + '</h2>' +
+            (_isAdmin ? '<span class="perfil-rol-badge">Admin · acceso total</span>' : _perfil && _perfil.rol ? '<span class="perfil-rol-badge">' + esc(_perfil.rol) + '</span>' : '') +
+            '</div></div>' +
+          (sinEventoAtras ? '' : '<button class="venue-picker-close" title="Volver al evento actual"><i class="fa-solid fa-xmark"></i></button>') +
+        '</div>' +
+        '<p class="exec-sub">' + subtitulo + '</p>' +
+        (esEjecutivo ? (
+          '<div class="exec-quick-actions">' +
+            '<button type="button" class="event-btn active" id="btn-new-event"><i class="fa-solid fa-plus"></i> Nuevo evento (Brief)</button>' +
+            '<button type="button" class="event-btn" id="btn-new-maquetar"><i class="fa-solid fa-map-location-dot"></i> Maquetar salón</button>' +
+            '<button type="button" class="event-btn" id="btn-new-bodega"><i class="fa-solid fa-warehouse"></i> Maquetar bodega</button>' +
+          '</div>' +
+          '<div class="exec-kpis" id="exec-kpis"></div>' +
+          '<div class="exec-tabs" id="exec-tabs">' +
+            '<button type="button" class="exec-tab active" data-tab="resumen"><i class="fa-solid fa-chart-pie"></i> Resumen y gráficas</button>' +
+            '<button type="button" class="exec-tab" data-tab="activo"><i class="fa-solid fa-calendar-check"></i> Próximos</button>' +
+            '<button type="button" class="exec-tab" data-tab="incompleto"><i class="fa-solid fa-triangle-exclamation"></i> Incompletos</button>' +
+            '<button type="button" class="exec-tab" data-tab="celebrado"><i class="fa-solid fa-flag-checkered"></i> Celebrados</button>' +
+            '<button type="button" class="exec-tab" data-tab="inactivo"><i class="fa-solid fa-box-archive"></i> Inactivos / Bodega</button>' +
+            '<button type="button" class="exec-tab" data-tab="todos"><i class="fa-solid fa-layer-group"></i> Todos</button>' +
+          '</div>'
+        ) : '') +
         '<input class="form-input eventos-buscar" id="events-buscar" type="search" placeholder="Buscar: nombre, festejados, tipo, fecha o salón…">' +
         '<p class="eventos-cuenta" id="events-cuenta">Cargando eventos…</p>' +
-        '<div class="venue-grid" id="events-grid">' +
-          (_capitan ? '' :
-            '<button class="venue-card venue-card-empty" id="btn-new-event"><i class="fa-solid fa-plus"></i>' +
-            '<strong>Nuevo evento</strong><span>Empieza en blanco: primero el brief, luego el plano</span></button>' +
-            '<button class="venue-card venue-card-empty" id="btn-new-bodega"><i class="fa-solid fa-warehouse"></i>' +
-            '<strong>Nueva bodega</strong><span>Plano de bodega, sin brief</span></button>') +
-        '</div>' +
-        (_capitan ? '' : '<div class="usage-meter" id="usage-meter">Calculando espacio usado…</div>') +
+        '<div id="exec-dashboard" class="exec-dashboard' + (esEjecutivo ? '' : ' hidden') + '"></div>' +
+        '<div class="venue-grid' + (esEjecutivo ? ' hidden' : '') + '" id="events-grid"></div>' +
+        (esEjecutivo ? '<div class="usage-meter" id="usage-meter">Calculando espacio usado…</div>' : '') +
       '</div>';
     document.body.appendChild(modal);
+
     var close = function () { modal.remove(); };
-    var cerrarSinElegir = function () { close(); if (!_event && _accesoListo) openStartChooser(); };
     var btnClose = modal.querySelector('.venue-picker-close');
-    if (btnClose) btnClose.onclick = cerrarSinElegir;
-    if (!soloCapitanInicio) modal.onclick = function (e) { if (e.target === modal) cerrarSinElegir(); };
-    if ($('btn-new-event')) $('btn-new-event').onclick = function () { ensurePlanner(function () { yaEligio(); createEvent(); }, true); };
+    if (btnClose) btnClose.onclick = close;
+    if (!sinEventoAtras) modal.onclick = function (e) { if (e.target === modal) close(); };
+    if ($('btn-new-event')) $('btn-new-event').onclick = function () { ensurePlanner(function () { close(); yaEligio(); createEvent(); }, true); };
+    if ($('btn-new-maquetar')) $('btn-new-maquetar').onclick = function () {
+      ensurePlanner(function () {
+        close(); yaEligio(); soltarEvento();
+        history.replaceState(null, '', location.pathname);
+        if (window.App && window.App.openVenuePicker) window.App.openVenuePicker();
+      }, true);
+    };
     if ($('btn-new-bodega')) $('btn-new-bodega').onclick = function () { ensurePlanner(function () { close(); yaEligio(); createBodega(); }, true); };
 
-    client().from(TABLE).select('id,nombre,fecha_evento,venue_id,updated_at,modo:data->layout->>mode,' +
-      'tipo:data->brief->>tipo_evento,tipoOtro:data->brief->>tipo_evento_otro,festejados:data->brief->>festejados,' +
-      'cliente:data->brief->>cliente_nombre,invitados:data->brief->>invitados,venueRed:data->brief->>venue_red,venueExt:data->brief->>venue_externo,staff:data->staff,amen:data->brief->amenidades,provs:data->proveedores')
+    var abrirEventoSeleccionado = function (ev, esBod) {
+      closeModals();
+      goToEvent(ev.id, function () {
+        if (esBod) { yaEligio(); return; }
+        openEventWelcome();
+      });
+    };
+
+    var queryCols = esEjecutivo
+      ? 'id,nombre,fecha_evento,venue_id,updated_at,data'
+      : 'id,nombre,fecha_evento,venue_id,updated_at,archivado:data->>archivado,modo:data->layout->>mode,' +
+        'tipo:data->brief->>tipo_evento,tipoOtro:data->brief->>tipo_evento_otro,festejados:data->brief->>festejados,' +
+        'cliente:data->brief->>cliente_nombre,invitados:data->brief->>invitados,venueRed:data->brief->>venue_red,' +
+        'venueExt:data->brief->>venue_externo,staff:data->staff,reportes:data->coordinacion->reportes';
+
+    client().from(TABLE).select(queryCols)
       .order('updated_at', { ascending: false }).limit(200)
       .then(function (res) {
         var grid = $('events-grid');
+        var dash = $('exec-dashboard');
         if (!grid) return;
         if (res.error) { toast('No se pudieron cargar los eventos.', 'error'); return; }
-        if (_dj || _permitidos.length) {
-          // DJ y anfitrión: como los capitanes, solo los eventos a los que da acceso su contraseña (próximos primero)
-          res.data = ordenCronologico(res.data.filter(function (ev) { return _permitidos.indexOf(ev.id) > -1; }));
-          Array.prototype.forEach.call(grid.querySelectorAll('#btn-new-event, #btn-new-bodega'), function (b) { b.remove(); });
-          if (res.data.length === 1) { closeModals(); yaEligio(); goToEvent(res.data[0].id, openEventWelcome); return; }
-          if (!res.data.length) grid.insertAdjacentHTML('beforeend', '<p class="vale-vacio">Esta contraseña no tiene eventos asignados.</p>');
-        }
-        if (_capitan) {
-          res.data = ordenCronologico(res.data.filter(function (ev) { return esEventoDeCapitan(ev.id, ev.staff); }));
-          Array.prototype.forEach.call(grid.querySelectorAll('#btn-new-event, #btn-new-bodega'), function (b) { b.remove(); });
-          if (!res.data.length) grid.insertAdjacentHTML('beforeend', '<p class="vale-vacio">No tienes eventos asignados. El planner debe registrarte como Capitán en el Staff del evento.</p>');
-        }
-        res.data.forEach(function (ev) {
-          var card = document.createElement('button');
-          card.className = 'venue-card evento-card';
-          var fecha = ev.fecha_evento ? new Date(ev.fecha_evento + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Sin fecha';
-          var evBodega = ev.modo === 'bodega';
-          var tipo = ev.tipo === 'Otro' ? (ev.tipoOtro || 'Otro') : ev.tipo;
-          var salon = ev.venueRed || ev.venueExt || '';
-          if (salon.length > 60) salon = salon.slice(0, 58) + '…';
-          var detalle = [tipo, ev.invitados && ev.invitados + ' invitados'].filter(Boolean).join(' · ');
-          var quien = [ev.festejados, ev.cliente].filter(function (x) { return x && x !== ev.nombre; }).join(' · ');
-          card.setAttribute('data-buscar', normBusqueda([ev.nombre, quien, tipo, fecha, salon, evBodega ? 'bodega' : ''].join(' ')));
-          card.innerHTML = '<i class="fa-solid ' + (evBodega ? 'fa-warehouse' : 'fa-champagne-glasses') + '"></i><strong>' + esc(ev.nombre) + '</strong>' +
-            (quien ? '<span>' + esc(quien) + '</span>' : '') +
-            '<span>' + (evBodega ? 'Bodega' : esc(fecha) + (detalle ? ' · ' + esc(detalle) : '')) + '</span>' +
-            (salon ? '<span class="evento-salon"><i class="fa-solid fa-location-dot"></i> ' + esc(salon) + '</span>' : '') +
-            '<small>Editado ' + esc(new Date(ev.updated_at).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' })) + '</small>';
-          // El planner va directo al brief; el capitán elige primero el evento y luego qué desea editar
-          card.onclick = function () { closeModals(); if (!_capitan) yaEligio(); goToEvent(ev.id, function () { if (evBodega) { yaEligio(); return; } if (_isPlanner && !_capitan) openPanel(); else openEventWelcome(); }); };
-          grid.appendChild(card);
+
+        // Excluir eventos archivados/eliminados
+        var lista = (res.data || []).filter(function (ev) {
+          var arch = esEjecutivo ? (ev.data && ev.data.archivado) : (ev.archivado === 'true' || ev.archivado === true);
+          return !arch;
         });
-        var cuenta = $('events-cuenta'), buscar = $('events-buscar');
-        var filtrar = function () {
-          var q = normBusqueda(buscar ? buscar.value : '');
-          var visibles = 0;
-          Array.prototype.forEach.call(grid.querySelectorAll('.evento-card'), function (c) {
-            var si = !q || c.getAttribute('data-buscar').indexOf(q) > -1;
-            c.style.display = si ? '' : 'none';
-            if (si) visibles++;
+
+        if (_dj || _permitidos.length) {
+          lista = ordenCronologico(lista.filter(function (ev) { return _permitidos.indexOf(ev.id) > -1; }));
+          if (!lista.length) grid.innerHTML = '<p class="vale-vacio">Esta contraseña no tiene eventos asignados.</p>';
+        } else if (_capitan) {
+          lista = ordenCronologico(lista.filter(function (ev) { return esEventoDeCapitan(ev.id, ev.staff); }));
+          if (!lista.length) grid.innerHTML = '<p class="vale-vacio">No tienes eventos asignados. El planner debe registrarte como Capitán en el Staff del evento.</p>';
+        } else {
+          lista = ordenCronologico(lista);
+        }
+
+        // Análisis completo para vista ejecutiva (Planners + Alex Salomón)
+        var items = lista.map(function (ev) {
+          var diag = esEjecutivo ? analizarEvento(ev) : null;
+          var b = (ev.data && ev.data.brief) || {};
+          var evBodega = esEjecutivo ? diag.esBod : (ev.modo === 'bodega');
+          var tipo = esEjecutivo ? (b.tipo_evento === 'Otro' ? (b.tipo_evento_otro || 'Otro') : b.tipo_evento) : (ev.tipo === 'Otro' ? (ev.tipoOtro || 'Otro') : ev.tipo);
+          var salon = esEjecutivo ? (b.venue_red || b.venue_externo || '') : (ev.venueRed || ev.venueExt || '');
+          var invitadosN = esEjecutivo ? b.invitados : ev.invitados;
+          var festejados = esEjecutivo ? b.festejados : ev.festejados;
+          var cliente = esEjecutivo ? b.cliente_nombre : ev.cliente;
+          var fechaTxt = ev.fecha_evento ? new Date(ev.fecha_evento + 'T12:00:00').toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Sin fecha';
+          var searchTxt = normBusqueda([ev.nombre, festejados, cliente, tipo, fechaTxt, salon, evBodega ? 'bodega' : '', diag ? diag.estado : ''].join(' '));
+          return { ev: ev, diag: diag, evBodega: evBodega, tipo: tipo, salon: salon, invitadosN: invitadosN, festejados: festejados, cliente: cliente, fechaTxt: fechaTxt, searchTxt: searchTxt };
+        });
+
+        var tabActiva = esEjecutivo ? 'resumen' : 'todos';
+
+        if (esEjecutivo) {
+          var counts = { activo: 0, incompleto: 0, celebrado: 0, inactivo: 0 };
+          var totPend = 0, totInc = 0, totNov = 0;
+          items.forEach(function (it) {
+            counts[it.diag.estado] = (counts[it.diag.estado] || 0) + 1;
+            if (it.diag.estado === 'activo' || it.diag.estado === 'incompleto') {
+              totPend += it.diag.pendientes.length;
+              totInc += it.diag.incongruencias.length;
+              if (it.diag.tieneNovedad || it.diag.faltaReporte2h) totNov++;
+            }
           });
-          if (cuenta) cuenta.textContent = q ? visibles + ' de ' + res.data.length + ' eventos' : res.data.length + (_capitan ? (res.data.length === 1 ? ' evento asignado' : ' eventos asignados') : ' eventos guardados');
-        };
-        if (buscar) { buscar.oninput = filtrar; buscar.focus(); }
-        filtrar();
+          var kpisEl = $('exec-kpis');
+          if (kpisEl) {
+            kpisEl.innerHTML =
+              '<button type="button" class="exec-kpi kpi-ok" data-jump="activo"><span class="kpi-num">' + counts.activo + '</span><span class="kpi-lbl">Próximos</span></button>' +
+              '<button type="button" class="exec-kpi kpi-warn" data-jump="incompleto"><span class="kpi-num">' + counts.incompleto + '</span><span class="kpi-lbl">Incompletos</span></button>' +
+              '<button type="button" class="exec-kpi kpi-alert" data-jump="resumen"><span class="kpi-num">' + totInc + '</span><span class="kpi-lbl">Incongruencias</span></button>' +
+              '<button type="button" class="exec-kpi kpi-gold" data-jump="resumen"><span class="kpi-num">' + totPend + '</span><span class="kpi-lbl">Pendientes</span></button>' +
+              '<button type="button" class="exec-kpi kpi-nov' + (totNov ? ' pulse' : '') + '" data-jump="resumen"><span class="kpi-num">' + totNov + '</span><span class="kpi-lbl">Novedades c/2h</span></button>' +
+              '<button type="button" class="exec-kpi kpi-muted" data-jump="celebrado"><span class="kpi-num">' + counts.celebrado + '</span><span class="kpi-lbl">Celebrados</span></button>';
+            Array.prototype.forEach.call(kpisEl.querySelectorAll('[data-jump]'), function (btn) {
+              btn.onclick = function () { setTab(btn.getAttribute('data-jump')); };
+            });
+          }
+        }
+
+        function renderCard(it) {
+          var ev = it.ev, d = it.diag;
+          var card = document.createElement('div');
+          card.className = 'venue-card evento-card' + (d ? ' estado-' + d.estado : '');
+          card.setAttribute('role', 'button');
+          card.setAttribute('tabindex', '0');
+          var salon = it.salon.length > 56 ? it.salon.slice(0, 54) + '…' : it.salon;
+          var detalle = [it.tipo, it.invitadosN && it.invitadosN + ' invitados'].filter(Boolean).join(' · ');
+          var quien = [it.festejados, it.cliente].filter(function (x) { return x && x !== ev.nombre; }).join(' · ');
+          var badgeEstado = '';
+          if (d) {
+            var lblE = d.estado === 'activo' ? d.cuentaRegresiva : d.estado === 'incompleto' ? 'Incompleto · ' + d.cuentaRegresiva : d.estado === 'celebrado' ? 'Celebrado' : (d.esBod ? 'Bodega' : 'Prueba / Inactivo');
+            badgeEstado = '<span class="ev-pill pill-' + d.estado + ' urg-' + d.urgencia + '">' + esc(lblE) + '</span>';
+          }
+          var miniAlertas = '';
+          if (d && !d.esBod && d.estado !== 'celebrado') {
+            miniAlertas = '<div class="ev-mini-stats">' +
+              '<span class="ev-chip ' + (d.score >= 80 ? 'ok' : d.score >= 55 ? 'gold' : 'warn') + '">' + d.score + '% listo</span>' +
+              (d.incongruencias.length ? '<span class="ev-chip danger">' + d.incongruencias.length + ' incong.</span>' : '') +
+              (d.pendientes.length ? '<span class="ev-chip gold">' + d.pendientes.length + ' pend.</span>' : '') +
+              '<span class="ev-chip ' + (d.staff.completo ? 'ok' : 'warn') + '"><i class="fa-solid fa-user-tie"></i> ' + (d.staff.completo ? 'Staff OK' : 'Staff ' + d.staff.meseros + '/' + d.staff.sugeridos) + '</span>' +
+            '</div>';
+          } else if (!d && Array.isArray(ev.reportes) && ev.reportes.length) {
+            miniAlertas = '<div class="ev-mini-stats"><span class="ev-chip ok"><i class="fa-solid fa-satellite-dish"></i> ' + ev.reportes.length + ' reporte(s) c/2h</span></div>';
+          }
+          card.innerHTML =
+            '<div class="ev-card-top"><i class="fa-solid ' + (it.evBodega ? 'fa-warehouse' : 'fa-champagne-glasses') + '"></i>' + badgeEstado +
+              (_isAdmin ? '<button type="button" class="ev-del-btn" title="Eliminar / archivar de la lista"><i class="fa-solid fa-trash-can"></i></button>' : '') +
+            '</div>' +
+            '<strong>' + esc(ev.nombre) + '</strong>' +
+            (quien ? '<span>' + esc(quien) + '</span>' : '') +
+            '<span>' + (it.evBodega ? 'Bodega' : esc(it.fechaTxt) + (detalle ? ' · ' + esc(detalle) : '')) + '</span>' +
+            (salon ? '<span class="evento-salon"><i class="fa-solid fa-location-dot"></i> ' + esc(salon) + '</span>' : '') +
+            miniAlertas +
+            '<small>Editado ' + esc(new Date(ev.updated_at).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' })) + '</small>';
+          card.onclick = function (e) {
+            if (e.target.closest('.ev-del-btn')) return;
+            abrirEventoSeleccionado(ev, it.evBodega);
+          };
+          card.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirEventoSeleccionado(ev, it.evBodega); } };
+          var del = card.querySelector('.ev-del-btn');
+          if (del) del.onclick = function (e) { e.stopPropagation(); archivarEvento(ev, openEventsModal); };
+          return card;
+        }
+
+        function renderExecDashboard(filtrados) {
+          if (!dash) return;
+          var vigentes = filtrados.filter(function (it) { return it.diag.estado === 'activo' || it.diag.estado === 'incompleto'; });
+          if (!vigentes.length) {
+            dash.innerHTML = '<p class="vale-vacio">No hay eventos próximos ni incompletos que coincidan con la búsqueda.</p>';
+            return;
+          }
+          var promAvance = Math.round(vigentes.reduce(function (s, it) { return s + it.diag.score; }, 0) / vigentes.length);
+          var ringR = 26, ringC = Math.round(2 * Math.PI * ringR * 10) / 10;
+
+          var cardsHtml = vigentes.map(function (it, idx) {
+            var ev = it.ev, d = it.diag;
+            var offset = Math.round((1 - d.score / 100) * ringC * 10) / 10;
+            var colorRing = d.score >= 80 ? '#34d399' : d.score >= 55 ? '#C9A96E' : '#F65C7A';
+            var barras = [
+              ['Brief', d.ejes.brief],
+              ['Plano', d.ejes.plano],
+              ['Invitados', d.ejes.invitados],
+              ['Requisición', d.ejes.req],
+              ['Personal', d.ejes.staff]
+            ].map(function (b) {
+              var c = b[1] >= 80 ? '#34d399' : b[1] >= 50 ? '#C9A96E' : '#F65C7A';
+              return '<div class="exec-bar-row"><span>' + b[0] + '</span>' +
+                '<div class="exec-bar-track"><div class="exec-bar-fill" style="--w:' + b[1] + '%;--c:' + c + '"></div></div>' +
+                '<b>' + b[1] + '%</b></div>';
+            }).join('');
+
+            var ultRepHtml = '';
+            if (d.reportes2h.length) {
+              var ur = d.reportes2h[0];
+              ultRepHtml = '<div class="exec-rep-box st-' + esc(ur.estado || 'ok') + '">' +
+                '<div class="exec-rep-head"><i class="fa-solid fa-satellite-dish"></i> <b>Último reporte c/2h</b> · ' +
+                esc(hora12(ur.hora || '')) + ' (' + esc(ur.autor || 'Coordinador') + ')' +
+                (d.faltaReporte2h ? ' <span class="ev-chip danger">+2 h sin actualizar</span>' : '') + '</div>' +
+                '<p>' + esc(ur.texto) + '</p></div>';
+            } else if (d.faltaReporte2h) {
+              ultRepHtml = '<div class="exec-rep-box st-incidente"><div class="exec-rep-head"><i class="fa-solid fa-bell"></i> <b>Sin reporte de hoy</b> — El capitán/coordinador aún no registra su nota cada 2 horas.</div></div>';
+            }
+
+            var detList = function (titulo, icono, arr, cls) {
+              if (!arr.length) return '';
+              return '<div class="exec-det-block ' + cls + '"><h4><i class="fa-solid ' + icono + '"></i> ' + titulo + ' (' + arr.length + ')</h4><ul>' +
+                arr.slice(0, 12).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') +
+                (arr.length > 12 ? '<li>…y ' + (arr.length - 12) + ' más</li>' : '') +
+              '</ul></div>';
+            };
+            var repsListHtml = d.reportes2h.length ? (
+              '<div class="exec-det-block det-rep"><h4><i class="fa-solid fa-satellite-dish"></i> Historial de reportes cada 2 h (' + d.reportes2h.length + ')</h4><ul>' +
+              d.reportes2h.slice(0, 8).map(function (r) {
+                var st = r.estado === 'incidente' ? '🔴 Novedad' : r.estado === 'atencion' ? '🟡 Atención' : '🟢 En orden';
+                return '<li><b>' + esc(hora12(r.hora || '')) + '</b> · ' + st + ' · <em>' + esc(r.autor || 'Coord.') + '</em>: ' + esc(r.texto) + '</li>';
+              }).join('') + '</ul></div>'
+            ) : '';
+
+            return '<article class="exec-ev-card" style="--delay:' + (idx * 65) + 'ms" data-ev-id="' + esc(ev.id) + '">' +
+              '<div class="exec-ev-head">' +
+                '<div class="exec-ring-wrap" title="Avance general: ' + d.score + '%">' +
+                  '<svg class="exec-ring" viewBox="0 0 64 64">' +
+                    '<circle class="ring-bg" cx="32" cy="32" r="' + ringR + '"></circle>' +
+                    '<circle class="ring-fg" cx="32" cy="32" r="' + ringR + '" style="stroke:' + colorRing + ';stroke-dasharray:' + ringC + ';--dash:' + ringC + ';--off:' + offset + '"></circle>' +
+                  '</svg>' +
+                  '<span class="exec-ring-txt">' + d.score + '%</span>' +
+                '</div>' +
+                '<div class="exec-ev-title">' +
+                  '<div class="exec-ev-toprow">' +
+                    '<h3>' + esc(ev.nombre) + '</h3>' +
+                    '<span class="ev-pill pill-' + d.estado + ' urg-' + d.urgencia + '">' + esc(d.cuentaRegresiva) + '</span>' +
+                  '</div>' +
+                  '<p class="exec-ev-meta">' + esc(it.fechaTxt) + (d.invitados ? ' · ' + d.invitados + ' inv. (' + d.lugares + ' lugares)' : ' · Sin invitados') +
+                    (it.salon ? ' · ' + esc(it.salon.slice(0, 42)) : '') + '</p>' +
+                  '<div class="ev-mini-stats">' +
+                    '<span class="ev-chip ' + (d.incongruencias.length ? 'danger' : 'ok') + '"><i class="fa-solid ' + (d.incongruencias.length ? 'fa-triangle-exclamation' : 'fa-check') + '"></i> ' + d.incongruencias.length + ' incongruencias</span>' +
+                    '<span class="ev-chip ' + (d.faltantes.length ? 'warn' : 'ok') + '">' + d.faltantes.length + ' datos faltantes</span>' +
+                    '<span class="ev-chip ' + (d.pendientes.length ? 'gold' : 'ok') + '">' + d.pendientes.length + ' pendientes</span>' +
+                    '<span class="ev-chip ' + (d.staff.completo ? 'ok' : 'warn') + '"><i class="fa-solid fa-user-tie"></i> ' + esc(d.staff.texto) + '</span>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="exec-ev-cta">' +
+                  '<button type="button" class="event-btn active exec-open-btn" data-open="' + esc(ev.id) + '">Abrir <i class="fa-solid fa-arrow-right"></i></button>' +
+                  (_isAdmin ? '<button type="button" class="ev-del-btn" data-del="' + esc(ev.id) + '" title="Eliminar de la lista"><i class="fa-solid fa-trash-can"></i></button>' : '') +
+                '</div>' +
+              '</div>' +
+              '<div class="exec-bars">' + barras + '</div>' +
+              ultRepHtml +
+              ((d.incongruencias.length || d.faltantes.length || d.pendientes.length || d.reportes2h.length) ? (
+                '<details class="exec-details"><summary><i class="fa-solid fa-list-check"></i> Ver detalle de faltantes, incongruencias, pendientes y reportes</summary>' +
+                  '<div class="exec-det-grid">' +
+                    detList('Incongruencias detectadas', 'fa-triangle-exclamation', d.incongruencias, 'det-danger') +
+                    detList('Datos faltantes o vacíos', 'fa-circle-minus', d.faltantes, 'det-warn') +
+                    detList('Pendientes por confirmar', 'fa-clock', d.pendientes, 'det-gold') +
+                    repsListHtml +
+                  '</div>' +
+                '</details>'
+              ) : '') +
+            '</article>';
+          }).join('');
+
+          dash.innerHTML =
+            '<div class="exec-global-bar">' +
+              '<div><strong>Avance promedio de eventos vigentes (' + vigentes.length + ')</strong>' +
+              '<span>Incluye brief, plano, invitados, requisición y personal</span></div>' +
+              '<div class="exec-global-meter"><div class="exec-bar-track lg"><div class="exec-bar-fill" style="--w:' + promAvance + '%;--c:' + (promAvance >= 80 ? '#34d399' : '#C9A96E') + '"></div></div><b>' + promAvance + '%</b></div>' +
+            '</div>' +
+            '<div class="exec-ev-list">' + cardsHtml + '</div>';
+
+          Array.prototype.forEach.call(dash.querySelectorAll('[data-open]'), function (btn) {
+            btn.onclick = function () {
+              var id = btn.getAttribute('data-open');
+              var hit = items.find(function (x) { return x.ev.id === id; });
+              if (hit) abrirEventoSeleccionado(hit.ev, hit.evBodega);
+            };
+          });
+          Array.prototype.forEach.call(dash.querySelectorAll('[data-del]'), function (btn) {
+            btn.onclick = function () {
+              var id = btn.getAttribute('data-del');
+              var hit = items.find(function (x) { return x.ev.id === id; });
+              if (hit) archivarEvento(hit.ev, openEventsModal);
+            };
+          });
+        }
+
+        function setTab(t) {
+          tabActiva = t;
+          Array.prototype.forEach.call(modal.querySelectorAll('.exec-tab'), function (b) {
+            b.classList.toggle('active', b.getAttribute('data-tab') === t);
+          });
+          pintarLista();
+        }
+        Array.prototype.forEach.call(modal.querySelectorAll('.exec-tab'), function (b) {
+          b.onclick = function () { setTab(b.getAttribute('data-tab')); };
+        });
+
+        var cuenta = $('events-cuenta'), buscar = $('events-buscar');
+        function pintarLista() {
+          var q = normBusqueda(buscar ? buscar.value : '');
+          var filtrados = items.filter(function (it) { return !q || it.searchTxt.indexOf(q) > -1; });
+          if (esEjecutivo && tabActiva === 'resumen') {
+            if (dash) dash.classList.remove('hidden');
+            grid.classList.add('hidden');
+            renderExecDashboard(filtrados);
+            var nVig = filtrados.filter(function (it) { return it.diag.estado === 'activo' || it.diag.estado === 'incompleto'; }).length;
+            if (cuenta) cuenta.textContent = nVig + ' evento(s) vigente(s) en resumen ejecutivo · ' + items.length + ' totales';
+            return;
+          }
+          if (dash) dash.classList.add('hidden');
+          grid.classList.remove('hidden');
+          var mostrar = filtrados.filter(function (it) {
+            if (!esEjecutivo || tabActiva === 'todos') return true;
+            return it.diag && it.diag.estado === tabActiva;
+          });
+          grid.innerHTML = '';
+          if (!mostrar.length) {
+            grid.innerHTML = '<p class="vale-vacio">' + (q ? 'Ningún evento coincide con la búsqueda.' : 'No hay eventos en esta categoría.') + '</p>';
+          } else {
+            mostrar.forEach(function (it) { grid.appendChild(renderCard(it)); });
+          }
+          if (cuenta) {
+            cuenta.textContent = q
+              ? mostrar.length + ' resultado(s)'
+              : mostrar.length + (_capitan ? (mostrar.length === 1 ? ' evento asignado' : ' eventos asignados') : ' evento(s)');
+          }
+        }
+
+        if (buscar) { buscar.oninput = pintarLista; buscar.focus(); }
+        pintarLista();
       });
 
-    if (_capitan) return;
+    if (!esEjecutivo) return;
     client().rpc('maquetador_uso').then(function (res) {
       var el = $('usage-meter');
       if (!el) return;
@@ -2163,28 +2617,19 @@
     applyMode();
     var bind = function (id, fn) { var el = $(id); if (el) el.onclick = fn; };
     bind('btn-planner-mode', togglePlanner);
+    bind('btn-inicio', irAlInicio);
     bind('btn-eventos', openEventsModal);
     bind('btn-brief', openPanel);
+    bind('btn-ficha-pdf', function () { if (window.App && window.App.exportPDF) window.App.exportPDF(); });
     bind('btn-share-event', shareEvent);
     bind('event-name', renombrarBodega);
     watchLayout();
 
     pedirAcceso(function () {
       var id = eventIdFromUrl();
-      if (_capitan) {
-        // Capitán: al entrar siempre ve primero únicamente sus eventos asignados; al elegir uno pregunta qué desea editar
-        if (id) history.replaceState(null, '', location.pathname);
-        openEventsModal();
-        return;
-      }
-      if (id) {
-        loadEvent(id).then(function (row) {
-          if (!row) { history.replaceState(null, '', location.pathname); openStartChooser(); return; }
-          if (!esBodega()) openEventWelcome(); else yaEligio();
-        });
-      } else {
-        openStartChooser();
-      }
+      // Todos los perfiles ven primero la lista de eventos a los que tienen acceso; al elegir uno preguntamos qué desean hacer
+      if (id) history.replaceState(null, '', location.pathname);
+      openEventsModal();
     });
   }
 
@@ -2215,6 +2660,7 @@
     scheduleSave: scheduleSave,
     guardarAhora: guardarAhora,
     guardarPendiente: guardarPendiente,
+    irAlInicio: irAlInicio,
     comprimirFoto: compressImage
   };
 })();

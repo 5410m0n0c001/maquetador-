@@ -283,10 +283,16 @@
       '<div class="venue-grid">' +
         '<button class="venue-card" data-ver="plano"><i class="fa-solid fa-cube"></i><strong>Plano en 3D</strong><span>En pantalla completa. Gíralo y acércate con los dedos o el mouse.</span></button>' +
         '<button class="venue-card" data-ver="minuto"><i class="fa-solid fa-clock"></i><strong>Minuto a minuto</strong><span>' + (_rol === 'mesero' ? 'Mesas, montaje, menú y horarios del evento.' : 'Horarios del evento.') + '</span></button>' +
+        '<button class="venue-card venue-card-empty" data-ver="inicio"><i class="fa-solid fa-house"></i><strong>Mis eventos</strong><span>Volver al inicio para cambiar de evento.</span></button>' +
       '</div></div>';
     document.body.appendChild(m);
     Array.prototype.forEach.call(m.querySelectorAll('[data-ver]'), function (b) {
-      b.onclick = function () { m.remove(); if (b.getAttribute('data-ver') === 'plano') verPlano3D(); else verMinuto(); };
+      b.onclick = function () {
+        var v = b.getAttribute('data-ver');
+        m.remove();
+        if (v === 'inicio') { if (PE() && PE().irAlInicio) PE().irAlInicio(); return; }
+        if (v === 'plano') verPlano3D(); else verMinuto();
+      };
     });
   }
   function activar(rol) {
@@ -298,9 +304,11 @@
     barra.id = 'dj-barra';
     barra.innerHTML =
       '<span class="dj-titulo">' + (avatarPerfil('sm') || '<i class="fa-solid ' + (_rol === 'dj' ? 'fa-headphones' : _rol === 'mesero' ? 'fa-bell-concierge' : 'fa-eye') + '"></i>') + ' ' + (_rol === 'dj' ? esc((p && p.nombre) || 'Perfil DJ') : _rol === 'mesero' ? 'Meseros · solo ver' : 'Solo ver') + '</span>' +
+      '<button type="button" class="event-btn" id="dj-inicio"><i class="fa-solid fa-house"></i> Inicio</button>' +
       '<button type="button" class="event-btn" id="dj-plano"><i class="fa-solid fa-cube"></i> Plano en 3D</button>' +
       '<button type="button" class="event-btn" id="dj-minuto"><i class="fa-solid fa-clock"></i> Minuto a minuto</button>';
     document.body.appendChild(barra);
+    barra.querySelector('#dj-inicio').onclick = function () { if (PE() && PE().irAlInicio) PE().irAlInicio(); };
     barra.querySelector('#dj-plano').onclick = function () { if (evento()) verPlano3D(); };
     barra.querySelector('#dj-minuto').onclick = function () { if (evento()) verMinuto(); };
   }

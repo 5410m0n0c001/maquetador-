@@ -35,7 +35,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- App Styles -->
-  <link rel="stylesheet" href="styles.css?v=20261203_07" />
+  <link rel="stylesheet" href="styles.css?v=20261204_01" />
 </head>
 <body>
 
@@ -477,12 +477,18 @@
       </div>
 
       <div class="topbar-right">
-        <!-- Evento: brief, mis eventos, compartir y modo planner (brief.js) -->
+        <!-- Evento: inicio, brief, ficha técnica, requisición, staff, invitados, coordinación y compartir (brief.js) -->
         <div class="event-bar">
+          <button id="btn-inicio" class="event-btn hidden" title="Volver al inicio para cambiar de evento o proyecto">
+            <i class="fa-solid fa-house"></i> <span>Inicio</span>
+          </button>
           <span id="event-name" class="event-name hidden"></span>
           <span id="event-save-status" class="event-status"></span>
           <button id="btn-brief" class="event-btn hidden" title="Brief del evento">
             <i class="fa-solid fa-clipboard-list"></i> <span>Brief</span>
+          </button>
+          <button id="btn-ficha-pdf" class="event-btn hidden" title="Ver o imprimir la Ficha Técnica PDF del evento">
+            <i class="fa-solid fa-file-pdf"></i> <span>Ficha técnica</span>
           </button>
           <button id="btn-vale" class="event-btn hidden" title="Requisición de material y vale de salida">
             <i class="fa-solid fa-clipboard-check"></i> <span>Requisición</span>
@@ -493,15 +499,12 @@
           <button id="btn-invitados" class="event-btn hidden" title="Lista de invitados por mesa: agregar, editar y mover entre mesas">
             <i class="fa-solid fa-users"></i> <span>Invitados</span>
           </button>
-          <button id="btn-coord" class="event-btn hidden" title="Hoja del coordinador: uniforme, revisión del equipo, dinero, gastos y bitácora">
+          <button id="btn-coord" class="event-btn hidden" title="Hoja del coordinador: reporte cada 2 h, uniforme, revisión, gastos y bitácora">
             <i class="fa-solid fa-clipboard-user"></i> <span>Coordinación</span>
           </button>
           <a id="btn-excel" class="event-btn hidden" target="_blank" rel="noopener" title="Excel de invitados por mesa (se abre en OneDrive)">
             <i class="fa-solid fa-file-excel"></i> <span>Excel invitados</span>
           </a>
-          <button id="btn-eventos" class="event-btn planner-only" title="Mis eventos">
-            <i class="fa-solid fa-folder-open"></i> <span>Eventos</span>
-          </button>
           <button id="btn-share-event" class="event-btn hidden" title="Compartir enlace del evento">
             <i class="fa-solid fa-share-nodes"></i>
           </button>
@@ -1116,13 +1119,13 @@
 <script src="editor2d.js?v=20261203_01" charset="utf-8"></script>
 <script src="visualizer3d.js?v=20261203_01" charset="utf-8"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-<script src="brief.js?v=20261203_08" charset="utf-8"></script>
+<script src="brief.js?v=20261204_01" charset="utf-8"></script>
 <script src="calculo-requisicion.js?v=20261202_02" charset="utf-8"></script>
 <script src="vale.js?v=20261128_05" charset="utf-8"></script>
 <script src="staff.js?v=20261203_03" charset="utf-8"></script>
 <script src="invitados.js?v=20261203_01" charset="utf-8"></script>
-<script src="coordinacion.js?v=20261127_05" charset="utf-8"></script>
-<script src="dj.js?v=20261203_02" charset="utf-8"></script>
+<script src="coordinacion.js?v=20261204_01" charset="utf-8"></script>
+<script src="dj.js?v=20261204_01" charset="utf-8"></script>
 <script src="app.js?v=20261203_02" charset="utf-8"></script>
 
 </body>

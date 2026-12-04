@@ -12,6 +12,11 @@
   var PRESENTACION = ['Uniforme completo', 'Sin aretes (hombres)', 'Maquillaje discreto', 'Cabello recogido', 'Uñas limpias y cortas', 'Calzado correcto', 'Sin perfume fuerte'];
   var UNIFORME = [['camisa', 'Camisa (color)'], ['corbata', 'Corbata / moño (color)'], ['mandil', 'Mandil (color)'], ['pantalon', 'Pantalón / falda'], ['calzado', 'Calzado'], ['otro', 'Otro']];
   var TIPOS = ['Nota', 'Eventualidad', 'Incidente', 'Reporte'];
+  var ESTADOS_REPORTE = [
+    { id: 'ok', label: 'Todo en orden', icon: 'fa-circle-check' },
+    { id: 'atencion', label: 'Atención / pendiente', icon: 'fa-clock' },
+    { id: 'incidente', label: 'Novedad / incidente', icon: 'fa-triangle-exclamation' }
+  ];
   var BUCKET = 'maquetador-fotos';
   var _modal = null;
 
@@ -38,6 +43,7 @@
     c.gastos = c.gastos || [];
     c.bitacora = c.bitacora || [];
     c.resguardo = c.resguardo || [];
+    c.reportes = c.reportes || [];
     return c;
   }
   function staff() { var ev = evento(); return ev && Array.isArray(ev.data.staff) ? ev.data.staff : []; }
@@ -110,11 +116,57 @@
         '</div>';
     }).join('');
 
+    var reportes = c.reportes.slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+    var ultRep = reportes[0] || null;
+    var minsDesde = ultRep && ultRep.ts ? Math.round((Date.now() - ultRep.ts) / 60000) : null;
+    var alerta2h = minsDesde == null || minsDesde >= 120;
+    var estadoLabel = function (id) {
+      var hit = ESTADOS_REPORTE.find(function (x) { return x.id === id; });
+      return hit ? hit.label : 'Todo en orden';
+    };
+    var aviso2h = ultRep
+      ? (minsDesde >= 120
+        ? '<span class="rep-aviso warn"><i class="fa-solid fa-bell"></i> Han pasado ' + Math.floor(minsDesde / 60) + ' h ' + (minsDesde % 60) + ' min desde el último reporte — agrega una actualización</span>'
+        : '<span class="rep-aviso ok"><i class="fa-solid fa-circle-check"></i> Último reporte hace ' + (minsDesde < 1 ? 'menos de 1 min' : minsDesde + ' min') + ' (' + esc(h12(ultRep.hora)) + ')</span>')
+      : '<span class="rep-aviso warn"><i class="fa-solid fa-clock"></i> Sin reportes aún — registra una nota cada 2 horas para el planner y Alex</span>';
+    var reportesHtml = reportes.length ? reportes.map(function (r) {
+      var idx = c.reportes.indexOf(r);
+      var st = r.estado || 'ok';
+      return '<div class="rep-item rep-' + esc(st) + '" data-rep="' + idx + '">' +
+        '<div class="rep-item-head">' +
+          '<span class="rep-badge ' + esc(st) + '">' + esc(estadoLabel(st)) + '</span>' +
+          '<b>' + esc(h12(r.hora || '')) + '</b>' +
+          (r.fecha ? '<span class="rep-meta">' + esc(r.fecha) + '</span>' : '') +
+          '<span class="rep-meta"><i class="fa-solid fa-user"></i> ' + esc(r.autor || 'Coordinación') + (r.rol ? ' · ' + esc(r.rol) : '') + '</span>' +
+          (editar ? '<button type="button" class="btn-icon-sm rep-quitar" title="Quitar reporte"><i class="fa-solid fa-xmark"></i></button>' : '') +
+        '</div>' +
+        '<p class="rep-texto">' + esc(r.texto) + '</p>' +
+      '</div>';
+    }).join('') : '<p class="vale-vacio">Todavía no hay reportes de progreso cada 2 horas.</p>';
+
     _modal.innerHTML = '<div class="venue-picker coord-modal">' +
       '<div class="venue-picker-head"><h2>Hoja del coordinador · ' + esc(evento().nombre) + '</h2>' +
         '<button class="venue-picker-close" title="Cerrar"><i class="fa-solid fa-xmark"></i></button></div>' +
       '<div class="vale-acciones"><button type="button" class="event-btn active" id="coord-imprimir"><i class="fa-solid fa-print"></i> Imprimir hoja del coordinador</button>' +
         (editar ? '<button type="button" class="event-btn btn-guardar" data-guardar="1" title="Guarda los cambios en la base de datos"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>' : '') + '</div>' +
+
+      '<section class="coord-sec coord-reportes-sec' + (alerta2h ? ' rep-pendiente' : '') + '">' +
+        '<h3><i class="fa-solid fa-satellite-dish"></i> Reporte de progreso cada 2 horas <small>(visible para Planner y Alex)</small></h3>' +
+        '<div class="rep-aviso-wrap">' + aviso2h + '</div>' +
+        (editar ? (
+          '<div class="rep-form">' +
+            '<div class="rep-estados">' + ESTADOS_REPORTE.map(function (st, idx) {
+              return '<button type="button" class="rep-est-btn' + (idx === 0 ? ' active' : '') + '" data-rep-est="' + st.id + '"><i class="fa-solid ' + st.icon + '"></i> ' + esc(st.label) + '</button>';
+            }).join('') + '</div>' +
+            '<textarea class="form-input" id="rep-nuevo-texto" rows="2" placeholder="Avance cada 2 horas: montaje, llegada de proveedores, cocina, servicio, novedades o incidencias…"></textarea>' +
+            '<div class="rep-form-foot">' +
+              '<input class="form-input" type="time" id="rep-nuevo-hora" value="' + esc(horaActual()) + '" title="Hora del reporte">' +
+              '<button type="button" class="event-btn active" id="rep-agregar"><i class="fa-solid fa-paper-plane"></i> Enviar reporte ahora</button>' +
+            '</div>' +
+          '</div>'
+        ) : '') +
+        '<div class="rep-lista">' + reportesHtml + '</div>' +
+      '</section>' +
 
       '<section class="coord-sec"><h3><i class="fa-solid fa-shirt"></i> Uniforme del día</h3><div class="coord-grid">' +
         UNIFORME.map(function (u) {
@@ -219,6 +271,49 @@
     });
     m.querySelector('#coord-resg').onclick = function () { c.resguardo.push({ objeto: '', entrega: '', momento: '', aQuien: '', hora: '' }); guardar(); pintar(); };
     m.querySelector('#coord-nota').onclick = function () { c.bitacora.push({ hora: horaActual(), tipo: 'Nota', texto: '' }); guardar(); pintar(); };
+
+    // Reporte cada 2 horas
+    var estActual = 'ok';
+    Array.prototype.forEach.call(m.querySelectorAll('[data-rep-est]'), function (btn) {
+      btn.onclick = function () {
+        estActual = btn.getAttribute('data-rep-est') || 'ok';
+        Array.prototype.forEach.call(m.querySelectorAll('[data-rep-est]'), function (b) { b.classList.toggle('active', b === btn); });
+      };
+    });
+    var btnRep = m.querySelector('#rep-agregar');
+    if (btnRep) {
+      btnRep.onclick = function () {
+        var ta = m.querySelector('#rep-nuevo-texto');
+        var hr = m.querySelector('#rep-nuevo-hora');
+        var txt = String((ta && ta.value) || '').trim();
+        if (!txt) { toast('Escribe una nota del progreso del evento.', 'warning'); if (ta) ta.focus(); return; }
+        var p = PE() && PE().perfil ? PE().perfil() : null;
+        var hoy = new Date();
+        var fStr = hoy.getFullYear() + '-' + ('0' + (hoy.getMonth() + 1)).slice(-2) + '-' + ('0' + hoy.getDate()).slice(-2);
+        c.reportes.push({
+          ts: Date.now(),
+          fecha: fStr,
+          hora: (hr && hr.value) || horaActual(),
+          autor: (p && p.nombre) || (PE() && PE().capitan && PE().capitan()) || 'Coordinador',
+          rol: (p && p.rol) || 'Coordinación',
+          estado: estActual,
+          texto: txt
+        });
+        if (PE() && PE().guardarAhora) PE().guardarAhora();
+        else guardar();
+        pintar();
+        toast('Reporte de progreso guardado para el planner.', 'success');
+      };
+    }
+    Array.prototype.forEach.call(m.querySelectorAll('.rep-quitar'), function (btn) {
+      btn.onclick = function () {
+        var idx = parseInt(btn.closest('[data-rep]').getAttribute('data-rep'), 10);
+        if (!confirm('¿Quitar este reporte?')) return;
+        c.reportes.splice(idx, 1);
+        guardar();
+        pintar();
+      };
+    });
   }
 
   // Foto del ticket: se comprime en el teléfono y se guarda con las fotos del evento
@@ -267,6 +362,11 @@
       return '<tr><td>' + esc(h12(n.hora)) + '</td><td>' + esc(n.tipo) + '</td><td>' + esc(n.texto) + '</td></tr>';
     }).join('');
     for (var j = c.bitacora.length; j < 5; j++) notas += '<tr><td>&nbsp;</td><td></td><td></td></tr>';
+    var repRows = (c.reportes || []).slice().sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); }).map(function (r) {
+      var st = r.estado === 'incidente' ? 'Novedad / Incidente' : r.estado === 'atencion' ? 'Atención' : 'Todo en orden';
+      return '<tr><td>' + esc(h12(r.hora)) + '</td><td>' + esc(r.autor || '') + '</td><td>' + esc(st) + '</td><td>' + esc(r.texto) + '</td></tr>';
+    }).join('');
+    for (var m = (c.reportes || []).length; m < 4; m++) repRows += '<tr><td>&nbsp;</td><td></td><td></td><td></td></tr>';
 
     var html = '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Hoja del coordinador · ' + esc(ev.nombre) + '</title>' +
       '<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">' +
@@ -295,6 +395,7 @@
       '<h2>Dinero y gastos</h2><div class="kv"><div><b>Dinero entregado</b>' + (c.fondo.monto ? dinero(c.fondo.monto) : '') + '</div><div><b>Lo entrega</b>' + esc(c.fondo.entrega || '') + '</div><div><b>Lo recibe</b>' + esc(c.fondo.recibe || '') + '</div></div>' +
       '<table style="margin-top:8px"><thead><tr><th class="izq">Concepto</th><th style="width:18%">Monto</th><th style="width:14%">Ticket</th></tr></thead><tbody>' + gastos + '</tbody></table>' +
       '<div class="tot"><span>Entregado <b>' + dinero(t.fondo) + '</b></span><span>Gastado <b>' + dinero(t.gastado) + '</b></span><span>' + (t.saldo < 0 ? 'A reponer' : 'A devolver') + ' <b>' + dinero(Math.abs(t.saldo)) + '</b></span></div>' +
+      '<h2>Reportes de progreso cada 2 horas</h2><table><thead><tr><th style="width:12%">Hora</th><th style="width:18%">Reporta</th><th style="width:18%">Estado</th><th class="izq">Avance / Novedad</th></tr></thead><tbody>' + repRows + '</tbody></table>' +
       '<h2>Bitácora: notas, eventualidades e incidentes</h2><table><thead><tr><th style="width:12%">Hora</th><th style="width:16%">Tipo</th><th class="izq">Descripción</th></tr></thead><tbody>' + notas + '</tbody></table>' +
       '<div class="firma"><div>Nombre y firma del coordinador</div><div>Recibió (administración)</div></div>' +
       '<footer class="footer">Primavera Events Group® · Documento de control interno</footer></body></html>';
