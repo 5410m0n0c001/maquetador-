@@ -1669,7 +1669,7 @@
     if (btnIn) btnIn.onclick = function () { if (window.Editor2D) window.Editor2D.zoomIn(); };
     // Tamaño de las etiquetas del plano (se guarda con el plano y lo usa la ficha PDF)
     var cambiaEtiquetas = function (factor) {
-      var v = Math.round(Math.min(2.5, Math.max(0.6, (AppState.labelScale || 1) * factor)) * 100) / 100;
+      var v = Math.round(Math.min(2.5, Math.max(0.4, (AppState.labelScale || 1) * factor)) * 100) / 100;
       AppState.labelScale = v;
       _refresh();
       showToast('Etiquetas al ' + Math.round(v * 100) + '%', 'info');

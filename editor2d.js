@@ -27,6 +27,10 @@ window.Editor2D = (function () {
   var _panY = RULER_SIZE;
 
   var _isDraggingElem = false;
+  var _dragMoved = false;
+  var _dragStartX = 0;
+  var _dragStartY = 0;
+  var _suppressCanvasClick = false;
   var _isDraggingPan = false;
   var _panMoved = false;    // tracks if pan dragged > threshold (prevents click-deselect)
   var _dragId = null;
@@ -73,9 +77,56 @@ window.Editor2D = (function () {
   // ─── Coordinate helpers ───────────────────────────────────
   function mToPx(m) { return m * SCALE; }
   function pxToM(px) { return px / SCALE; }
-  // Tamaño mínimo de las etiquetas en pantalla: en lienzos angostos (celular) más chico para que no se encimen
-  function _etiquetaMinPx() { return (_svg && _svg.clientWidth && _svg.clientWidth < 700) ? 7 : 10; }
-  function _etiquetaMaxPx() { return (_svg && _svg.clientWidth && _svg.clientWidth < 700) ? 11 : 14; }
+  // Tamaño en pantalla de las etiquetas 2D: chicas de lejos para no tapar el plano
+  // y legibles al acercar (sin dispararse con el zoom), igual que en la vista 3D
+  function _labelScreenPx(labelScale) {
+    var narrow = _svg && _svg.clientWidth && _svg.clientWidth < 700;
+    var minPx = narrow ? 4.5 : 5.5;
+    var maxPx = narrow ? 9 : 11.5;
+    var raw = mToPx(0.38) * _zoom;
+    return Math.min(maxPx, Math.max(minPx, raw)) * (labelScale || 1);
+  }
+  function _smallElemFactor(isSmall) {
+    if (!isSmall) return 1;
+    var t = Math.max(0, Math.min(1, (_zoom - 0.5) / 1.1));
+    return 0.68 + 0.32 * t;
+  }
+  function _calcLabelFontSize(labelScale, mult, isSmall) {
+    return (_labelScreenPx(labelScale) / _zoom) * (mult || 1) * _smallElemFactor(isSmall);
+  }
+  function _rescaleLabels() {
+    if (!_gZoom) return;
+    var state = _getState ? _getState() : {};
+    var lScale = state.labelScale || 1;
+    var strokeW = Math.max(0.5, 1.8 / _zoom);
+    var badgeStrokeW = Math.max(0.4, 1.4 / _zoom);
+    var labels = _gZoom.querySelectorAll('.elem-label');
+    for (var i = 0; i < labels.length; i++) {
+      var l = labels[i];
+      var isSmall = l.getAttribute('data-small') === '1';
+      var mult = parseFloat(l.getAttribute('data-mult')) || 1;
+      var fs = _calcLabelFontSize(lScale, mult, isSmall);
+      l.setAttribute('font-size', fs);
+      l.setAttribute('stroke-width', strokeW);
+      var yMode = l.getAttribute('data-y-mode');
+      if (yMode === 'arriba' || yMode === 'door') {
+        var py = parseFloat(l.getAttribute('data-py')) || 0;
+        var ph = parseFloat(l.getAttribute('data-ph')) || 0;
+        if (yMode === 'arriba') l.setAttribute('y', py - ph / 2 - fs);
+        else l.setAttribute('y', py - Math.max(ph, mToPx(0.35)) / 2 - fs * 1.2);
+      }
+    }
+    var badges = _gZoom.querySelectorAll('.elem-badge');
+    for (var j = 0; j < badges.length; j++) {
+      var b = badges[j];
+      var bSmall = b.getAttribute('data-small') === '1';
+      var bfs = _calcLabelFontSize(lScale, 1, bSmall);
+      b.setAttribute('font-size', bfs * 0.78);
+      b.setAttribute('stroke-width', badgeStrokeW);
+      var bpy = parseFloat(b.getAttribute('data-py'));
+      if (!isNaN(bpy)) b.setAttribute('y', bpy + bfs * 1.2);
+    }
+  }
 
   function snapVal(v) {
     if (!_useGrid) return v;
@@ -348,7 +399,7 @@ window.Editor2D = (function () {
     if (esBodega || dibujo) {
       (dibujo || window.BODEGA.dibujar2D)(svgEl, g, elem, {
         px: px, py: py, pw: pw, ph: ph, color: color, light: colorLight, selected: isSelected, mToPx: mToPx,
-        font: Math.min(Math.max(mToPx(0.5) * _zoom, _etiquetaMinPx()), _etiquetaMaxPx()) / _zoom * (state.labelScale || 1)
+        font: _calcLabelFontSize(state.labelScale, 1, false)
       });
     } else if (shape === 'circle') {
       var r = pw / 2;
@@ -686,11 +737,13 @@ window.Editor2D = (function () {
     }
 
     // ── Label ─────────────────────────────────────────────
-    // Entre 10 y 14 px en pantalla (7 a 11 px en celular), sin importar el zoom
-    var labelFontSize = Math.min(Math.max(mToPx(0.5) * _zoom, _etiquetaMinPx()), _etiquetaMaxPx()) / _zoom * (state.labelScale || 1);
+    var isSmallElem = Math.max(pw, ph) < mToPx(1.8);
+    var labelFontSize = _calcLabelFontSize(state.labelScale, 1, isSmallElem);
     var labelY = py;
+    var labelYMode = 'center';
     if (cat && cat.etiquetaArriba) {
       labelY = py - ph / 2 - labelFontSize;
+      labelYMode = 'arriba';
     } else if (elem.type === 'dressing_room') {
       labelY = py - 18;
     } else if (elem.type === 'bathroom') {
@@ -700,11 +753,17 @@ window.Editor2D = (function () {
     // For door shapes: shift label upward (outside the wall) so it's always readable
     if (shape === 'door') {
       labelY = py - Math.max(ph, mToPx(0.35)) / 2 - labelFontSize * 1.2;
+      labelYMode = 'door';
     }
     var labelEl = svgEl('text', {
       'class': 'elem-label',
       x: px,
       y: labelY + (shape === 'arch' ? ph * 0.15 : 0),
+      'data-py': py,
+      'data-ph': ph,
+      'data-y-mode': labelYMode,
+      'data-small': isSmallElem ? '1' : '0',
+      'data-mult': '1',
       'text-anchor': 'middle',
       'dominant-baseline': 'middle',
       fill: '#ffffff',
@@ -713,8 +772,9 @@ window.Editor2D = (function () {
       'font-weight': '600',
       'pointer-events': 'none',
       'paint-order': 'stroke',
-      stroke: 'rgba(0,0,0,0.7)',
-      'stroke-width': 2
+      'vector-effect': 'non-scaling-stroke',
+      stroke: 'rgba(0,0,0,0.75)',
+      'stroke-width': Math.max(0.5, 1.8 / _zoom)
     });
     // Shorten long names
     var displayName = elem.name || (cat ? cat.name : elem.type);
@@ -732,13 +792,19 @@ window.Editor2D = (function () {
       var badge = svgEl('text', {
         'class': 'elem-badge',
         x: px,
-        y: py + labelFontSize * 1.4,
+        y: py + labelFontSize * 1.2,
+        'data-py': py,
+        'data-small': isSmallElem ? '1' : '0',
         'text-anchor': 'middle',
         'dominant-baseline': 'middle',
-        fill: 'rgba(255,255,255,0.7)',
-        'font-size': labelFontSize * 0.8,
+        fill: 'rgba(255,255,255,0.82)',
+        'font-size': labelFontSize * 0.78,
         'font-family': 'sans-serif',
-        'pointer-events': 'none'
+        'pointer-events': 'none',
+        'paint-order': 'stroke',
+        'vector-effect': 'non-scaling-stroke',
+        stroke: 'rgba(0,0,0,0.65)',
+        'stroke-width': Math.max(0.4, 1.4 / _zoom)
       });
       badge.textContent = elem.chairs + 'p';
       g.appendChild(badge);
@@ -823,6 +889,7 @@ window.Editor2D = (function () {
 
   // El lado opuesto a la jaladera se queda fijo, aunque el elemento esté girado
   function _startResize(elem, sx, sy) {
+    _suppressCanvasClick = true;
     var rad = (elem.rotation || 0) * Math.PI / 180;
     var cos = Math.cos(rad), sin = Math.sin(rad);
     var ax = -sx * elem.w / 2, ay = -sy * elem.h / 2;
@@ -851,6 +918,7 @@ window.Editor2D = (function () {
     function soltar() {
       document.removeEventListener('mousemove', mover);
       document.removeEventListener('mouseup', soltar);
+      setTimeout(function () { _suppressCanvasClick = false; }, 50);
     }
     document.addEventListener('mousemove', mover);
     document.addEventListener('mouseup', soltar);
@@ -989,6 +1057,10 @@ window.Editor2D = (function () {
   // ─── Drag element ─────────────────────────────────────────
   function _startDragElem(id, e) {
     _isDraggingElem = true;
+    _dragMoved = false;
+    _dragStartX = e.clientX;
+    _dragStartY = e.clientY;
+    _suppressCanvasClick = true;
     _dragId = id;
     var ms = getMouseSVG(e);
     var m = svgToMeters(ms.x, ms.y);
@@ -998,13 +1070,21 @@ window.Editor2D = (function () {
       _dragOffX = m.x - elem.x;
       _dragOffY = m.y - elem.y;
     }
-    _selectElem(id);
+    if (_selectedId !== id) {
+      _selectElem(id);
+    } else if (_callbacks.onSelect && elem) {
+      _callbacks.onSelect(elem);
+    }
     document.addEventListener('mousemove', _onDragMove);
     document.addEventListener('mouseup', _onDragUp);
   }
 
   function _onDragMove(e) {
     if (!_isDraggingElem) return;
+    if (!_dragMoved && Math.abs(e.clientX - _dragStartX) < 3 && Math.abs(e.clientY - _dragStartY) < 3) {
+      return;
+    }
+    _dragMoved = true;
     var ms = getMouseSVG(e);
     var m = svgToMeters(ms.x, ms.y);
     var newX = snapVal(m.x - _dragOffX);
@@ -1019,6 +1099,7 @@ window.Editor2D = (function () {
     _dragId = null;
     document.removeEventListener('mousemove', _onDragMove);
     document.removeEventListener('mouseup', _onDragUp);
+    setTimeout(function () { _suppressCanvasClick = false; }, 50);
   }
 
   // ─── Pan ──────────────────────────────────────────────────
@@ -1082,6 +1163,7 @@ window.Editor2D = (function () {
     _applyZoomTransform();
     _drawBorder();
     _drawRulers();
+    _rescaleLabels();
   }
 
   function zoomIn() {
@@ -1108,6 +1190,7 @@ window.Editor2D = (function () {
     _applyZoomTransform();
     _drawBorder();
     _drawRulers();
+    _rescaleLabels();
   }
 
   // Encuadra una zona del plano (en metros): vistas como "Salón" o "Cóctel"
@@ -1130,8 +1213,9 @@ window.Editor2D = (function () {
   // ─── Canvas click (placement) ─────────────────────────────
   function _onCanvasClick(e) {
     _hideContextMenu();
-    // If pan moved significantly, this was a drag not a click — ignore
+    // If pan moved significantly or user just clicked/dragged an element — ignore
     if (_panMoved) { _panMoved = false; return; }
+    if (_suppressCanvasClick) { _suppressCanvasClick = false; return; }
     var state = _getState ? _getState() : {};
     if (state.pendingType) {
       var ms = getMouseSVG(e);
@@ -1278,9 +1362,9 @@ window.Editor2D = (function () {
   function setTerrain(w, h) {
     _terrain = { w: w, h: h };
     _buildSVG();
+    resetZoom();
     var state = _getState ? _getState() : {};
     update(state.elements || []);
-    resetZoom();
   }
 
   // ─── Grid snap ────────────────────────────────────────────
