@@ -16,12 +16,33 @@
     'Cristalería', 'Barra y cocina', 'Bebidas y hielo', 'Cocina e insumos', 'Snacks y estaciones', 'Kits de fiesta', 'Decoración y estructuras', 'Arreglos florales', 'Letras gigantes',
     'Iluminación y eléctrico', 'Utilería', 'Limpieza', 'Equipo del staff', 'Otros'];
   var PASOS = [
-    { n: 1, titulo: 'Surtido', quien: 'Bodega' },
-    { n: 2, titulo: 'Carga', quien: 'Chofer' },
-    { n: 3, titulo: 'Recepción', quien: 'Coordinador en locación' },
-    { n: 4, titulo: 'Recolección', quien: 'Coordinador → chofer' },
-    { n: 5, titulo: 'Regreso', quien: 'Bodega' }
+    { n: 1, titulo: 'Surtido', quien: 'Quién lo surte (Bodega)', k: 'surte' },
+    { n: 2, titulo: 'Carga / traslado', quien: 'Chofer', k: 'chofer' },
+    { n: 3, titulo: 'Recepción', quien: 'Quién recibe en locación', k: 'recibeLocacion' },
+    { n: 4, titulo: 'Entrega de vuelta', quien: 'Entrega a bodega con chofer', k: 'entregaVuelta' },
+    { n: 5, titulo: 'Regreso', quien: 'Recibe en bodega', k: 'recibeBodega' }
   ];
+
+  // Responsables de custodia del vale de salida (se prellenan desde Staff si no se capturan aparte)
+  function responsablesVale(ev) {
+    var v = (ev && ev.data && ev.data.vale) || {};
+    var r = v.responsables || {};
+    var st = (ev && ev.data && Array.isArray(ev.data.staff)) ? ev.data.staff : [];
+    var porRol = function (re) {
+      return st.filter(function (p) { return p && p.nombre && re.test(norm(p.rol)); })
+        .map(function (p) { return String(p.nombre).trim(); }).filter(Boolean).join(', ');
+    };
+    var coordCap = porRol(/^(coordinador|capitan)/);
+    var bodegaSt = porRol(/bodega/);
+    var choferSt = porRol(/chofer/);
+    return {
+      surte: r.surte != null ? r.surte : bodegaSt,
+      chofer: r.chofer != null ? r.chofer : choferSt,
+      recibeLocacion: r.recibeLocacion != null ? r.recibeLocacion : coordCap,
+      entregaVuelta: r.entregaVuelta != null ? r.entregaVuelta : coordCap,
+      recibeBodega: r.recibeBodega != null ? r.recibeBodega : bodegaSt
+    };
+  }
 
   // Quién surte cada cosa (artículos y servicios)
   var SURTE = [
@@ -409,6 +430,18 @@
         return pend.length ? '<div class="vale-pendientes"><b><i class="fa-solid fa-circle-exclamation"></i> Falta definir</b><ul>' +
           pend.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></div>' : '';
       })() +
+      '<section class="vale-servicios vale-resp-sec"><div class="vale-servicios-head"><h3><i class="fa-solid fa-dolly"></i> Responsables del vale de salida</h3></div>' +
+        (function () {
+          var r = responsablesVale(evento());
+          var disR = editar ? '' : ' disabled';
+          return '<div class="vale-resp-grid">' +
+            '<label class="vale-campo"><span>Quién lo surte (Bodega)</span><input class="form-input" data-vresp="surte" placeholder="Nombre en bodega" value="' + esc(r.surte) + '"' + disR + '></label>' +
+            '<label class="vale-campo"><span>Chofer que traslada</span><input class="form-input" data-vresp="chofer" placeholder="Nombre del chofer" value="' + esc(r.chofer) + '"' + disR + '></label>' +
+            '<label class="vale-campo"><span>Quién lo recibe en locación</span><input class="form-input" data-vresp="recibeLocacion" placeholder="Coordinador / Capitán" value="' + esc(r.recibeLocacion) + '"' + disR + '></label>' +
+            '<label class="vale-campo"><span>Quién lo entrega de vuelta a bodega (con el chofer)</span><input class="form-input" data-vresp="entregaVuelta" placeholder="Coordinador / Capitán" value="' + esc(r.entregaVuelta) + '"' + disR + '></label>' +
+          '</div>';
+        })() +
+      '</section>' +
       '<div class="vale-acciones">' +
         (editar && cuadre() ? '<button type="button" class="event-btn" id="vale-cuadrar" title="Quita o agrega sillas en las mesas del plano (empezando por la mesa 1, de 8 a 12 por mesa) para que los lugares sean exactamente los invitados"><i class="fa-solid fa-chair"></i> Cuadrar sillas con invitados (' + cuadre() + ')</button>' : '') +
         (editar ? '<button type="button" class="event-btn" id="vale-calcular" title="Calcula loza, cubiertos, cristalería, mantelería, sillas, mesas y arreglos desde el plano, el menú y las amenidades"><i class="fa-solid fa-calculator"></i> Calcular desde el evento</button>' : '') +
@@ -443,6 +476,15 @@
     if (!editar) return;
     m.querySelector('#vale-inventario').onclick = imprimirInventario;
     m.querySelector('[data-guardar]').onclick = function () { if (PE() && PE().guardarAhora) PE().guardarAhora(); };
+    Array.prototype.forEach.call(m.querySelectorAll('[data-vresp]'), function (inp) {
+      var guardaResp = function () {
+        v.responsables = Object.assign({}, responsablesVale(evento()), v.responsables || {});
+        v.responsables[inp.getAttribute('data-vresp')] = inp.value;
+        guardar();
+      };
+      inp.oninput = guardaResp;
+      inp.onchange = guardaResp;
+    });
     Array.prototype.forEach.call(m.querySelectorAll('.vale-agregar-plano'), function (btn) {
       btn.onclick = function () { agregarAlPlano(btn.getAttribute('data-tipo')); calcularDesdeEvento(); pintar(); };
     });
@@ -587,16 +629,23 @@
   }
 
   // ── Vale impreso ───────────────────────────────────────────
-  function imprimir() {
-    var ev = evento(), v = vale();
+  // soloHtml: devuelve el HTML completo para incrustarlo en la ficha técnica (sin abrir otra ventana)
+  function imprimir(soloHtml) {
+    var ev = evento();
+    if (!ev) return '';
+    var v = soloHtml === true ? { items: datosFicha().items } : vale();
     var servs = servicios();
-    if (!v.items.length && !servs.length) { toast('La requisición está vacía: palomea primero lo que se va a ocupar.', 'warning'); return; }
-    var sinSurte = servs.filter(function (s) { return s.surte == null; }).length;
-    if (sinSurte && !confirm(sinSurte + ' servicios no tienen quién los surte. ¿Imprimir así?')) return;
-    var sinCant = v.items.filter(function (i) { return i.cant === '' || i.cant == null; }).length;
-    if (sinCant && !confirm(sinCant + ' artículos no tienen cantidad. ¿Imprimir así?')) return;
-    var w = window.open('', '_blank');
-    if (!w) { toast('El navegador bloqueó la ventana emergente. Permite las ventanas emergentes en este sitio.', 'error'); return; }
+    if (soloHtml !== true) {
+      if (!v.items.length && !servs.length) { toast('La requisición está vacía: palomea primero lo que se va a ocupar.', 'warning'); return; }
+      var sinSurte = servs.filter(function (s) { return s.surte == null; }).length;
+      if (sinSurte && !confirm(sinSurte + ' servicios no tienen quién los surte. ¿Imprimir así?')) return;
+      var sinCant = v.items.filter(function (i) { return i.cant === '' || i.cant == null; }).length;
+      if (sinCant && !confirm(sinCant + ' artículos no tienen cantidad. ¿Imprimir así?')) return;
+    } else if (!v.items.length && !servs.length) {
+      return '';
+    }
+    var w = soloHtml === true ? null : window.open('', '_blank');
+    if (soloHtml !== true && !w) { toast('El navegador bloqueó la ventana emergente. Permite las ventanas emergentes en este sitio.', 'error'); return; }
     var b = ev.data.brief || {};
     var url = PE().publicEventUrl ? PE().publicEventUrl(ev.id) : '';
     var qr = '';
@@ -621,6 +670,7 @@
       }).join('');
     }).join('');
 
+    var resp = responsablesVale(ev);
     var html = '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Vale de salida · ' + esc(ev.nombre) + '</title>' +
       '<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">' +
       '<style>:root{--pink:#F65C7A;--gold:#C9A96E;--ink:#1F1F1F;--gray:#6D6D6D;--line:#E2D9D0;--soft:#F8F6F4}' +
@@ -648,7 +698,11 @@
         '<div class="titulo"><h1>Vale de salida y regreso</h1><div>Folio PEG-' + esc(ev.id.slice(0, 6).toUpperCase()) + ' · Emitido ' + esc(new Date().toLocaleDateString('es-MX')) + '</div></div>' +
         (qr ? '<div class="qr">' + qr + '</div>' : '') + '</header>' +
       '<section class="datos"><div><b>Evento</b>' + esc(ev.nombre) + '</div><div><b>Fecha</b>' + esc(fecha || '______________') + '</div>' +
-        '<div><b>Personas</b>' + esc(b.invitados || '____') + '</div><div><b>Locación</b>' + esc(lugar || '______________') + '</div></section>' +
+        '<div><b>Personas</b>' + esc(b.invitados || '____') + '</div><div><b>Locación</b>' + esc(lugar || '______________') + '</div>' +
+        '<div><b>Quién lo surte (Bodega)</b>' + esc(resp.surte || '__________________') + '</div>' +
+        '<div><b>Chofer que traslada</b>' + esc(resp.chofer || '__________________') + '</div>' +
+        '<div><b>Quién lo recibe en locación</b>' + esc(resp.recibeLocacion || '__________________') + '</div>' +
+        '<div><b>Quién entrega de vuelta a bodega (con el chofer)</b>' + esc(resp.entregaVuelta || '__________________') + '</div></section>' +
       '<div class="inst"><b>Cómo se usa:</b> la columna Solicitado viene de la requisición de material. Cada persona cuenta en su columna y anota la cantidad que recibe. Si su número no coincide con el de la columna anterior, lo anota en Observaciones antes de firmar. ' +
         'Al regresar a bodega se marca la condición: <b>B</b> bien · <b>D</b> dañado · <b>F</b> faltante.</div>' +
       '<table><thead><tr><th>#</th><th>Solicitado</th><th class="izq">Artículo</th>' +
@@ -671,10 +725,12 @@
             '<td>' + esc(p.recibe || '') + '</td><td class="caja"></td></tr>';
         }).join('') + '</tbody></table>' : '') +
       '<section class="firmas">' + PASOS.map(function (p) {
-        return '<div class="firma"><b>' + p.n + '. ' + p.titulo + '</b><span>' + p.quien + '</span><i>Nombre y firma</i><i>Fecha y hora</i></div>';
+        var nom = p.k && resp[p.k] ? resp[p.k] : '';
+        return '<div class="firma"><b>' + p.n + '. ' + p.titulo + '</b><span>' + p.quien + (nom ? '<br><strong style="color:#1F1F1F">' + esc(nom) + '</strong>' : '') + '</span><i>Nombre y firma</i><i>Fecha y hora</i></div>';
       }).join('') + '</section>' +
       '<div class="obs"><b>Observaciones (diferencias, daños, faltantes):</b></div>' +
       '<footer class="footer">Primavera Events Group® · Documento de control interno de mobiliario · No es comprobante fiscal</footer></body></html>';
+    if (soloHtml === true) return html;
     w.document.open();
     w.document.write(html);
     w.document.close();

@@ -3252,6 +3252,13 @@ body.modo-vista .venue-picker-overlay {
   gap: 8px;
   margin-top: 10px;
 }
+.vale-resp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.vale-resp-grid .form-input { font-size: 12px; padding: 6px 8px; }
 
 /* ── Reporte de progreso cada 2 horas (Coordinación) ── */
 .coord-reportes-sec.rep-pendiente { border-color: rgba(251, 191, 36, 0.5) !important; }

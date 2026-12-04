@@ -2414,31 +2414,75 @@
     _croquisComoImagen(printWindow.document);
   }
 
-  function exportPDF() {
+  function _abrirFichaConModo(svgEl, modoReq) {
+    var printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      showToast('El navegador bloqueó la ventana emergente. Permite las ventanas emergentes en este sitio.', 'error');
+      return;
+    }
+    var V = window.PEGVale;
+    if (V && V.inventarioListo && !V.inventarioListo()) {
+      printWindow.document.write('<p style="font-family:sans-serif;padding:24px">Preparando la ficha técnica…</p>');
+      V.cargarInventario().then(function () { _fichaTecnica(svgEl, printWindow, modoReq); }, function () { _fichaTecnica(svgEl, printWindow, modoReq); });
+      return;
+    }
+    _fichaTecnica(svgEl, printWindow, modoReq);
+  }
+
+  function exportPDF(modoReq) {
     var svgEl = document.getElementById('svg-canvas');
     if (!svgEl) {
       showToast('Error: No se encontró el lienzo 2D.', 'error');
       return;
     }
 
-    var printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      showToast('El navegador bloqueó la ventana emergente. Permite las ventanas emergentes en este sitio.', 'error');
-      return;
-    }
-
     if (AppState.mode === 'bodega') {
+      var printWindow = window.open('', '_blank');
+      if (!printWindow) {
+        showToast('El navegador bloqueó la ventana emergente. Permite las ventanas emergentes en este sitio.', 'error');
+        return;
+      }
       _exportPDFBodega(svgEl, printWindow);
       return;
     }
-    // La requisición de la ficha usa el inventario de bodega: si aún no se carga, se espera
-    var V = window.PEGVale;
-    if (V && V.inventarioListo && !V.inventarioListo()) {
-      printWindow.document.write('<p style="font-family:sans-serif;padding:24px">Preparando la ficha técnica…</p>');
-      V.cargarInventario().then(function () { _fichaTecnica(svgEl, printWindow); }, function () { _fichaTecnica(svgEl, printWindow); });
+
+    if (modoReq === 'vale' || modoReq === 'inventario') {
+      _abrirFichaConModo(svgEl, modoReq);
       return;
     }
-    _fichaTecnica(svgEl, printWindow);
+
+    // Selector de dos opciones de impresión para la Ficha Técnica
+    var modal = document.createElement('div');
+    modal.className = 'venue-picker-overlay';
+    modal.innerHTML =
+      '<div class="venue-picker" style="max-width:640px">' +
+        '<div class="venue-picker-head"><h2><i class="fa-solid fa-file-pdf" style="color:var(--peg-pink)"></i> Imprimir Ficha Técnica</h2>' +
+          '<button type="button" class="venue-picker-close" title="Cerrar"><i class="fa-solid fa-xmark"></i></button></div>' +
+        '<p>Elige qué formato de requisición incluir al final de la ficha técnica:</p>' +
+        '<div class="venue-grid">' +
+          '<button type="button" class="venue-card" data-ficha-modo="vale">' +
+            '<i class="fa-solid fa-clipboard-check"></i>' +
+            '<strong>Ficha técnica + Vale de salida</strong>' +
+            '<span>Genera e incluye el <b>Vale de salida y regreso</b> únicamente con lo indicado en la requisición, columnas de conteo (bodega, chofer, coordinador) y firmas.</span>' +
+          '</button>' +
+          '<button type="button" class="venue-card" data-ficha-modo="inventario">' +
+            '<i class="fa-solid fa-boxes-stacked"></i>' +
+            '<strong>Ficha técnica + Inventario completo</strong>' +
+            '<span>Incluye la <b>Requisición con todo el inventario completo</b> de bodega prellenado y casillas para palomear y ajustar a mano.</span>' +
+          '</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(modal);
+    var cerrar = function () { modal.remove(); };
+    modal.querySelector('.venue-picker-close').onclick = cerrar;
+    modal.onclick = function (e) { if (e.target === modal) cerrar(); };
+    Array.prototype.forEach.call(modal.querySelectorAll('[data-ficha-modo]'), function (btn) {
+      btn.onclick = function () {
+        var modo = btn.getAttribute('data-ficha-modo');
+        cerrar();
+        _abrirFichaConModo(svgEl, modo);
+      };
+    });
   }
 
   // El croquis va al PDF como IMAGEN, no como SVG: los visores sencillos (vista previa de WhatsApp, celulares)
@@ -2491,7 +2535,8 @@
     });
   }
 
-  function _fichaTecnica(svgEl, printWindow) {
+  function _fichaTecnica(svgEl, printWindow, modoReq) {
+    modoReq = modoReq === 'vale' ? 'vale' : 'inventario';
     function esc(v) {
       return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
         return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -2782,7 +2827,7 @@
         ' .signs { margin-top: 26px; } .footer { margin-top: 12px; } }' +
       '</style></head><body>';
 
-    html += '<div class="toolbar"><span>Vista previa · Ficha técnica</span><button onclick="window.print()">Imprimir / Guardar PDF</button></div>';
+    html += '<div class="toolbar"><span>Vista previa · Ficha técnica' + (modoReq === 'vale' ? ' + Vale de salida' : ' + Inventario completo') + '</span><button onclick="window.print()">Imprimir / Guardar PDF</button></div>';
 
     // Membrete
     html += '<header class="letterhead"><div class="brand"><img src="' + esc(logoUrl) + '" alt="Primavera Events Group">' +
@@ -3160,10 +3205,12 @@
       html += '</div></section>';
     }
 
-    // Requisición de material: la plantilla de bodega, prellenada con lo sugerido (o con lo que ya llenaron).
-    // La revisan y completan planner, capitán y coordinador.
+    // Requisición de material: dos modos de impresión según elección del usuario:
+    // 'vale' = Vale de salida con únicamente lo indicado en la requisición | 'inventario' = Inventario completo para palomear
     var req = window.PEGVale && window.PEGVale.datosFicha ? window.PEGVale.datosFicha() : { items: [], pendientes: [], calculada: true };
-    var reqDoc = window.PEGVale ? window.PEGVale.imprimirInventario(true) : '';
+    var reqDoc = window.PEGVale
+      ? (modoReq === 'vale' ? window.PEGVale.imprimir(true) : window.PEGVale.imprimirInventario(true))
+      : '';
     if (reqDoc) {
       // Sus estilos se limitan a la sección (.reqp) para no chocar con los de la ficha
       var reqCss = (reqDoc.match(/<style>([\s\S]*?)<\/style>/) || ['', ''])[1].replace(/@media print\{[\s\S]*$/, '')
@@ -3174,10 +3221,14 @@
           }).join(',') + '{';
         });
       var reqBody = reqDoc.split('<body>')[1].split('</body>')[0].replace(/<div class="toolbar">[\s\S]*?<\/div>/, '');
+      var notaReq = modoReq === 'vale'
+        ? (req.calculada ? '<b>Vale de salida sugerido</b> generado desde la requisición calculada del evento. ' : '<b>Vale de salida</b> generado únicamente con los artículos indicados en la requisición del evento. ') +
+          'Bodega, chofer y coordinador cuentan y firman en cada columna.'
+        : (req.calculada ? '<b>Sugerido</b> calculado desde el plano, el menú y las amenidades. ' : '') +
+          'Planner, capitán y coordinador revisan las cantidades, eligen modelo y color donde se indica y completan lo que falte.';
       html += '<style>' + reqCss + '.reqp{margin:0;max-width:none;padding:0}@media print{.reqp thead{display:table-header-group}}</style>' +
         '<section class="reqp page-break">' +
-        '<p class="muted" style="margin:0 0 6px">' + (req.calculada ? '<b>Sugerido</b> calculado desde el plano, el menú y las amenidades. ' : '') +
-        'Planner, capitán y coordinador revisan las cantidades, eligen modelo y color donde se indica y completan lo que falte.</p>' +
+        '<p class="muted" style="margin:0 0 6px">' + notaReq + '</p>' +
         (req.pendientes.length ? '<div class="pendientes"><b>Falta definir</b><ul>' + req.pendientes.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></div>' : '') +
         reqBody + '</section>';
     }
