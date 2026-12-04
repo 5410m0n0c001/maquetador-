@@ -1083,14 +1083,14 @@
     Array.prototype.forEach.call(document.querySelectorAll('.venue-picker-overlay'), function (m) { m.remove(); });
   }
 
-  // Condensado de faltantes, incongruencias y recordatorio de revisión con bodega para Capitán / Coordinador
-  function condensadoCapitanHtml(ev) {
+  // Condensado de faltantes, incongruencias y recordatorio de revisión con bodega al abrir un evento
+  function condensadoEventoHtml(ev, esCap) {
     var d = analizarEvento(ev);
     var lista = [];
     d.incongruencias.forEach(function (x) { lista.push({ tipo: 'Incongruencia', cls: 'danger', txt: x }); });
+    d.staff.faltantes.forEach(function (x) { lista.push({ tipo: 'Personal', cls: 'danger', txt: x }); });
     d.pendientes.forEach(function (x) { lista.push({ tipo: 'Requisición / Por confirmar', cls: 'gold', txt: x }); });
     d.faltantes.forEach(function (x) { lista.push({ tipo: 'Faltante', cls: 'warn', txt: x }); });
-    d.staff.faltantes.forEach(function (x) { lista.push({ tipo: 'Personal', cls: 'warn', txt: x }); });
     if (d.faltaReporte2h) lista.push({ tipo: 'Reporte c/2h', cls: 'danger', txt: 'Han pasado más de 2 horas sin enviar reporte de progreso de hoy.' });
 
     var modHtml = '<div class="cond-mod-row">' + d.modulos.map(function (m) {
@@ -1103,21 +1103,25 @@
         }).join('') + '</ul>'
       : '<p class="exec-det-ok"><i class="fa-solid fa-circle-check"></i> Sin faltantes ni incongruencias registradas. Recuerda validar e inventariar todo al recibir de bodega.</p>';
 
-    return '<section class="cap-condensado">' +
+    var avisoBodega = esCap ? (
       '<div class="cap-bodega-aviso">' +
         '<h4><i class="fa-solid fa-boxes-packing"></i> Recordatorio operativo · Revisión 1 día antes del evento</h4>' +
         '<p>Revisa y resuelve todos los <strong>faltantes, incongruencias y artículos por confirmar</strong> de tu <strong>requisición (mobiliario, insumos y suministros)</strong> <strong>al menos un día antes del evento</strong> para que <strong>bodega</strong> pueda confirmar y surtir completo.</p>' +
         '<p><strong>Al recibir tu surtido de bodega:</strong> cuenta, inventaría y revisa el estado de todo el mobiliario y suministros al llegar, para evitar faltantes, sobrantes o piezas en mal estado, y <strong>documenta cualquier novedad</strong> en <em>Coordinación</em>.</p>' +
-      '</div>' +
+      '</div>'
+    ) : '';
+
+    return '<section class="cap-condensado">' +
+      avisoBodega +
       '<div class="cap-cond-head">' +
-        '<h3><i class="fa-solid fa-clipboard-list"></i> Condensado de tu evento (' + lista.length + ' punto(s) por atender · ' + d.score + '% listo)</h3>' +
+        '<h3><i class="fa-solid fa-clipboard-list"></i> Condensado del evento (' + lista.length + ' punto(s) por atender · ' + d.score + '% listo)</h3>' +
         '<span class="ev-pill pill-' + d.estado + ' urg-' + d.urgencia + '">' + esc(d.cuentaRegresiva) + '</span>' +
       '</div>' +
       modHtml +
       itemsHtml +
       '<div class="cap-cond-actions">' +
         '<button type="button" class="event-btn active" data-w="vale"><i class="fa-solid fa-clipboard-check"></i> Revisar Requisición</button>' +
-        '<button type="button" class="event-btn" data-w="staff"><i class="fa-solid fa-user-tie"></i> Revisar Staff</button>' +
+        '<button type="button" class="event-btn" data-w="staff"><i class="fa-solid fa-user-tie"></i> Revisar Staff y mesas</button>' +
         '<button type="button" class="event-btn" data-w="coord"><i class="fa-solid fa-satellite-dish"></i> Documentar / Reporte c/2h</button>' +
       '</div>' +
     '</section>';
@@ -1131,16 +1135,17 @@
     var reps = (_event.data.coordinacion && Array.isArray(_event.data.coordinacion.reportes)) ? _event.data.coordinacion.reportes : [];
     var fecha = b.fecha_evento ? new Date(b.fecha_evento + 'T12:00:00').toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '';
     var esFull = _isPlanner && !_capitan;
+    var mostrarCond = _isPlanner && !esBodega();
     var modal = document.createElement('div');
     modal.className = 'venue-picker-overlay';
     modal.innerHTML =
-      '<div class="venue-picker' + (_capitan && !esBodega() ? ' exec-modal' : '') + '">' +
+      '<div class="venue-picker' + (mostrarCond ? ' exec-modal' : '') + '">' +
         '<div class="venue-picker-head"><div class="perfil-head">' + avatarHtml(_perfil, 'md') + '<div><h2>' + esc(_event.nombre) + '</h2>' +
         (_isAdmin ? '<span class="perfil-rol-badge">Admin · acceso total</span>' : _perfil && _perfil.rol ? '<span class="perfil-rol-badge">' + esc(_perfil.rol) + '</span>' : '') + '</div></div></div>' +
         '<p>' + (fecha ? esc(fecha.charAt(0).toUpperCase() + fecha.slice(1)) + ' · ' : '') +
           (_isPlanner ? (_isAdmin ? 'Sesión <strong>Admin: ' + esc((_perfil && _perfil.nombre) || 'Alex Salomón') + '</strong>. ¿Qué deseas hacer?' : _capitan ? 'Sesión de <strong>' + esc(rolActualCapitan()) + ': ' + esc(_capitan) + '</strong> (edición habilitada). ¿Qué deseas hacer?' : 'Sesión de <strong>' + esc((_perfil && _perfil.nombre) || 'planner') + '</strong>. ¿Qué deseas hacer?') : 'Estás en <strong>solo lectura</strong>. ¿Qué quieres hacer?') + '</p>' +
         (b.wifi_red || b.wifi_clave ? '<p class="wifi-aviso"><i class="fa-solid fa-wifi"></i> Wi-Fi para invitados: <strong>' + esc(b.wifi_red || '') + '</strong>' + (b.wifi_clave ? ' · Contraseña: <strong>' + esc(b.wifi_clave) + '</strong>' : '') + '</p>' : '') +
-        (_capitan && !esBodega() ? condensadoCapitanHtml(_event) : '') +
+        (mostrarCond ? condensadoEventoHtml(_event, !!_capitan) : '') +
         '<div class="venue-grid">' +
           '<button class="venue-card" data-w="brief"><i class="fa-solid fa-clipboard-list"></i><strong>' + (_isPlanner ? 'Llenar / editar Brief' : 'Ver el brief') + '</strong><span>' + (_isPlanner ? 'Datos del evento, menú, montaje, minuto a minuto y fotos.' : 'Datos del evento, minuto a minuto y fotos del montaje.') + '</span></button>' +
           '<button class="venue-card" data-w="plano"><i class="fa-solid fa-map-location-dot"></i><strong>' + (_isPlanner ? 'Maquetar / ver Plano (2D y 3D)' : 'Ver el plano') + '</strong><span>' + (_isPlanner ? 'Editar o visualizar la distribución del salón en 2D y 3D.' : 'Distribución del salón en 2D y 3D.') + '</span></button>' +
@@ -1339,31 +1344,95 @@
       }
     }
 
-    // 4. Personal / Staff
+    // 4. Personal / Staff (valida nombres reales, plazas "por asignar", duplicados y asignación de mesas)
     var st = Array.isArray(d.staff) ? d.staff : [];
-    var capitanes = st.filter(function (p) { return /^(capitan|coordinador)/.test(normNombre(p.rol)); });
-    var meseros = st.filter(function (p) { return /mesero/.test(normNombre(p.rol)); });
+    var esSinNombre = function (p) { return !String((p && p.nombre) || '').trim(); };
+    var esPorAsignar = function (p) {
+      var t = normNombre(p && p.nombre);
+      return !!t && /\b(por asignar|por definir|por confirmar|pendiente|sin nombre|tbd)\b/.test(t);
+    };
+    var esConfirmado = function (p) { return !esSinNombre(p) && !esPorAsignar(p); };
+
+    var capitanes = st.filter(function (p) { return /^(capitan|coordinador)/.test(normNombre(p.rol)) && esConfirmado(p); });
+    var meserosTodos = st.filter(function (p) { return /mesero/.test(normNombre(p.rol)); });
+    var meseros = meserosTodos.filter(esConfirmado);
+    var staffVacios = st.filter(esSinNombre);
+    var staffPorAsignar = st.filter(esPorAsignar);
     var sugeridosMeseros = inv ? Math.max(2, Math.ceil(inv / 20)) : (totalMesas ? Math.max(2, Math.ceil(totalMesas / 2)) : 0);
-    var staffCompleto = !esBod && capitanes.length > 0 && (sugeridosMeseros === 0 || meseros.length >= sugeridosMeseros);
-    var mesasConMesero = {};
-    meseros.forEach(function (m) { (m.mesas || []).forEach(function (n) { mesasConMesero[String(n)] = true; }); });
-    var mesasSinMesero = (meseros.length > 0 && totalMesas > 0)
-      ? (L.banquete || []).filter(function (m) { var mn = m.mesaConfig && m.mesaConfig.mesaNum; return mn && !mesasConMesero[String(mn)]; }).length
-      : 0;
-    if (mesasSinMesero > 0) incongruencias.push('Staff: ' + mesasSinMesero + ' mesa(s) sin mesero asignado.');
+
+    // Mesas numeradas del plano cubiertas por algún mesero/staff
+    var mesasNumeradas = (L.banquete || []).map(function (m) { return m.mesaConfig && parseInt(m.mesaConfig.mesaNum, 10); }).filter(function (n) { return n > 0; });
+    var mesasCubiertasMap = {};
+    st.forEach(function (p) {
+      (Array.isArray(p.mesas) ? p.mesas : []).forEach(function (n) { mesasCubiertasMap[String(parseInt(n, 10) || n)] = true; });
+    });
+    var mesasSinMeseroLista = mesasNumeradas.filter(function (n) { return !mesasCubiertasMap[String(n)]; });
+    var mesasSinMesero = mesasSinMeseroLista.length;
+    var meserosSinMesas = meseros.filter(function (m) { return !(Array.isArray(m.mesas) && m.mesas.length > 0); });
+
+    // Detectar nombres repetidos dentro del mismo rol (p. ej. dos "Laura" sin apellido)
+    var cuentaNoms = {};
+    st.forEach(function (p) {
+      if (!esConfirmado(p)) return;
+      var k = normNombre(p.rol) + '|' + normNombre(p.nombre);
+      cuentaNoms[k] = (cuentaNoms[k] || 0) + 1;
+    });
+    var nombresRepetidos = [];
+    Object.keys(cuentaNoms).forEach(function (k) {
+      if (cuentaNoms[k] > 1) {
+        var partes = k.split('|');
+        nombresRepetidos.push(partes[1] + ' (' + partes[0] + ' ×' + cuentaNoms[k] + ')');
+      }
+    });
 
     var staffFaltantes = [];
     if (!esBod) {
       if (!capitanes.length) staffFaltantes.push('Falta asignar Capitán / Coordinador en Staff');
-      if (meseros.length < sugeridosMeseros) staffFaltantes.push('Faltan ' + (sugeridosMeseros - meseros.length) + ' mesero(s) (' + meseros.length + ' de ' + sugeridosMeseros + ' sugeridos para ' + (inv || totalLugares) + ' invitados)');
-      if (meseros.length > 0 && mesasSinMesero > 0) staffFaltantes.push('Faltan asignar ' + mesasSinMesero + ' mesa(s) a meseros');
-      if (st.length > 0 && !(d.coordinacion && d.coordinacion.briefEquipo && d.coordinacion.briefEquipo.hecho)) staffFaltantes.push('Brief con el equipo aún no marcado en Coordinación');
+      if (staffVacios.length > 0) {
+        var rolesVac = staffVacios.map(function (p) { return p.rol || 'Sin rol'; }).join(', ');
+        staffFaltantes.push('Falta escribir nombre a ' + staffVacios.length + ' integrante(s) en Staff (' + rolesVac + ')');
+      }
+      if (staffPorAsignar.length > 0) {
+        staffFaltantes.push('Personal por asignar (' + staffPorAsignar.length + '): ' + staffPorAsignar.map(function (p) { return p.nombre + ' [' + (p.rol || 'Staff') + ']'; }).join(' · '));
+      }
+      if (nombresRepetidos.length > 0) {
+        staffFaltantes.push('Nombre repetido en Staff (agregar apellido para distinguir): ' + nombresRepetidos.join(', '));
+      }
+      if (meseros.length < sugeridosMeseros) {
+        staffFaltantes.push('Faltan ' + (sugeridosMeseros - meseros.length) + ' mesero(s) confirmado(s) (' + meseros.length + ' de ' + sugeridosMeseros + ' sugeridos para ' + (inv || totalLugares) + ' invitados)');
+      }
+      if (mesasNumeradas.length > 0 && mesasSinMesero > 0) {
+        var descMesas = mesasSinMesero === mesasNumeradas.length
+          ? 'ninguna de las ' + mesasNumeradas.length + ' mesas tiene mesero asignado'
+          : mesasSinMesero + ' de ' + mesasNumeradas.length + ' mesa(s) sin mesero asignado (Mesas ' + mesasSinMeseroLista.join(', ') + ')';
+        staffFaltantes.push('Falta asignar meseros a mesas: ' + descMesas);
+        incongruencias.push('Staff y mesas: ' + descMesas + '.');
+      }
+      if (meserosSinMesas.length > 0 && mesasNumeradas.length > 0) {
+        staffFaltantes.push(meserosSinMesas.length + ' mesero(s) sin mesas asignadas: ' + meserosSinMesas.map(function (m) { return String(m.nombre).trim(); }).join(', '));
+      }
+      if (st.length > 0 && !(d.coordinacion && d.coordinacion.briefEquipo && d.coordinacion.briefEquipo.hecho)) {
+        staffFaltantes.push('Brief con el equipo aún no marcado en Coordinación');
+      }
     }
 
+    var staffCompleto = !esBod
+      && capitanes.length > 0
+      && (sugeridosMeseros === 0 || meseros.length >= sugeridosMeseros)
+      && staffVacios.length === 0
+      && staffPorAsignar.length === 0
+      && mesasSinMesero === 0
+      && meserosSinMesas.length === 0;
+
     var staffTexto = esBod ? 'N/A'
-      : staffCompleto ? 'Completo (' + capitanes.length + ' cap., ' + meseros.length + ' meseros)'
+      : staffCompleto ? 'Completo (' + capitanes.length + ' cap./coord., ' + meseros.length + ' meseros · mesas OK)'
       : !st.length ? 'Sin personal registrado (sug. ' + sugeridosMeseros + ' meseros)'
-      : (!capitanes.length ? 'Falta capitán · ' : '') + meseros.length + '/' + sugeridosMeseros + ' meseros';
+      : [
+          !capitanes.length ? 'Falta cap./coord.' : null,
+          meseros.length < sugeridosMeseros ? (meseros.length + '/' + sugeridosMeseros + ' meseros') : (meseros.length + ' meseros'),
+          (staffVacios.length + staffPorAsignar.length) > 0 ? ((staffVacios.length + staffPorAsignar.length) + ' sin nombre/asignar') : null,
+          mesasNumeradas.length > 0 && mesasSinMesero > 0 ? ((mesasNumeradas.length - mesasSinMesero) + '/' + mesasNumeradas.length + ' mesas asignadas') : null
+        ].filter(Boolean).join(' · ');
 
     // 5. Reportes cada 2 horas y novedades de coordinación
     var coord = d.coordinacion || {};
@@ -1390,8 +1459,11 @@
     var invPct = !inv ? 0 : Math.min(100, Math.round(invAsignadosTotal / inv * 100));
     var reqPct = !(d.vale && d.vale.items && d.vale.items.length) ? 0
       : Math.max(25, 100 - Math.min(60, pendientes.length * 3) - (incongruencias.some(function (x) { return /requisici/i.test(x); }) ? 25 : 0));
-    var staffPct = !sugeridosMeseros ? (capitanes.length ? 100 : 0)
-      : Math.min(100, Math.round(((capitanes.length ? 30 : 0) + Math.min(1, meseros.length / sugeridosMeseros) * 70)));
+    var pctCap = capitanes.length > 0 ? 25 : 0;
+    var pctMes = sugeridosMeseros ? Math.min(1, meseros.length / sugeridosMeseros) * 30 : (meseros.length ? 30 : 0);
+    var pctMesasAsig = mesasNumeradas.length ? ((mesasNumeradas.length - mesasSinMesero) / mesasNumeradas.length) * 30 : 30;
+    var pctSinHuecos = (st.length > 0 && staffVacios.length === 0 && staffPorAsignar.length === 0) ? 15 : 0;
+    var staffPct = Math.min(100, Math.round(pctCap + pctMes + pctMesasAsig + pctSinHuecos));
     var score = esBod ? 100 : Math.round((briefPct * 0.25) + (planoPct * 0.25) + (invPct * 0.15) + (reqPct * 0.15) + (staffPct * 0.20));
 
     // Resumen compacto por módulo (para ver estado completo de un vistazo en cada evento)
