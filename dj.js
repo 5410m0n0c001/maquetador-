@@ -266,14 +266,20 @@
 
   // ── Perfiles de solo ver (DJ y cliente): dos opciones, plano 3D en pantalla completa o minuto a minuto ──
   var _rol = 'dj';
+  function avatarPerfil(cls) {
+    var p = PE() && PE().perfil ? PE().perfil() : null;
+    if (!p || !p.foto) return '';
+    return '<img class="perfil-avatar' + (cls ? ' ' + cls : '') + '" src="' + esc(p.foto) + '" alt="' + esc(p.nombre || 'Perfil') + '">';
+  }
   function elegir() {
     var ev = evento();
     if (!ev) return;
+    var p = PE() && PE().perfil ? PE().perfil() : null;
     var m = document.createElement('div');
     m.className = 'venue-picker-overlay';
     m.innerHTML = '<div class="venue-picker" style="max-width:560px">' +
-      '<div class="venue-picker-head"><h2>' + esc(ev.nombre) + '</h2></div>' +
-      '<p>' + (_rol === 'dj' ? 'Perfil DJ' : _rol === 'mesero' ? 'Perfil meseros' : 'Bienvenida') + ' · solo ver. ¿Qué quieres ver?</p>' +
+      '<div class="venue-picker-head"><div class="perfil-head">' + avatarPerfil('md') + '<h2>' + esc(ev.nombre) + '</h2></div></div>' +
+      '<p>' + (_rol === 'dj' ? (p && p.nombre ? esc(p.nombre) : 'Perfil DJ') : _rol === 'mesero' ? 'Perfil meseros' : 'Bienvenida') + ' · solo ver. ¿Qué quieres ver?</p>' +
       '<div class="venue-grid">' +
         '<button class="venue-card" data-ver="plano"><i class="fa-solid fa-cube"></i><strong>Plano en 3D</strong><span>En pantalla completa. Gíralo y acércate con los dedos o el mouse.</span></button>' +
         '<button class="venue-card" data-ver="minuto"><i class="fa-solid fa-clock"></i><strong>Minuto a minuto</strong><span>' + (_rol === 'mesero' ? 'Mesas, montaje, menú y horarios del evento.' : 'Horarios del evento.') + '</span></button>' +
@@ -285,12 +291,13 @@
   }
   function activar(rol) {
     _rol = rol || 'dj';
+    var p = PE() && PE().perfil ? PE().perfil() : null;
     var vieja = document.getElementById('dj-barra');
     if (vieja) vieja.remove();
     var barra = document.createElement('div');
     barra.id = 'dj-barra';
     barra.innerHTML =
-      '<span class="dj-titulo"><i class="fa-solid ' + (_rol === 'dj' ? 'fa-headphones' : _rol === 'mesero' ? 'fa-bell-concierge' : 'fa-eye') + '"></i> ' + (_rol === 'dj' ? 'Perfil DJ' : _rol === 'mesero' ? 'Meseros · solo ver' : 'Solo ver') + '</span>' +
+      '<span class="dj-titulo">' + (avatarPerfil('sm') || '<i class="fa-solid ' + (_rol === 'dj' ? 'fa-headphones' : _rol === 'mesero' ? 'fa-bell-concierge' : 'fa-eye') + '"></i>') + ' ' + (_rol === 'dj' ? esc((p && p.nombre) || 'Perfil DJ') : _rol === 'mesero' ? 'Meseros · solo ver' : 'Solo ver') + '</span>' +
       '<button type="button" class="event-btn" id="dj-plano"><i class="fa-solid fa-cube"></i> Plano en 3D</button>' +
       '<button type="button" class="event-btn" id="dj-minuto"><i class="fa-solid fa-clock"></i> Minuto a minuto</button>';
     document.body.appendChild(barra);

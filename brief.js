@@ -14,10 +14,23 @@
   var TABLE = 'maquetador_eventos';
   var BUCKET = 'maquetador-fotos';
   // La contraseña solo evita cambios accidentales: la información del evento es pública por diseño.
-  var PLANNER_PASSWORD = 'PrimaveraVIP';
+  var ADMIN_PASSWORD = 'PrimaveraMC';   // Alex — acceso Admin (máximos privilegios en todos los perfiles)
+  var PLANNER_PASSWORD = 'PrimaveraVIP'; // Jessy y Richard — Planners
   // Capitanes: editan solo los eventos donde el Staff los registra como Capitán o Coordinador,
   // y no ven presupuesto, pagos, contrato, seguimiento ni datos del cliente.
-  var CAPITANES = [{ nombre: 'Isis Uribe', clave: 'Primavera2.0' }, { nombre: 'Cristian', clave: 'Primavera3.1416' }];
+  var CAPITANES = [
+    { nombre: 'Isis Uribe', clave: 'Primavera2.0', foto: 'assets/perfil-isis.jpg' },
+    { nombre: 'Cristian', clave: 'Primavera3.1416', foto: 'assets/perfil-cristian.jpg' }
+  ];
+  // Fotos de perfil por nombre (aplican a Admin, Planners, Capitanes y DJs)
+  var PERFIL_FOTOS = [
+    { re: /\balex\b/i, foto: 'assets/perfil-alex.jpg' },
+    { re: /\b(jessy|jesse|richard)\b/i, foto: 'assets/perfil-jessy-richard.jpg' },
+    { re: /\b(cristian|christian)\b/i, foto: 'assets/perfil-cristian.jpg' },
+    { re: /\bisis\b/i, foto: 'assets/perfil-isis.jpg' },
+    { re: /\beloisa\b/i, foto: 'assets/perfil-eloisa.jpg' },
+    { re: /\b(alfred|ar producciones)\b/i, foto: 'assets/perfil-alfred.jpg' }
+  ];
   var PLANNER_FLAG = 'peg_modo_planner'; // ya no se usa: al recargar siempre se entra en solo lectura (se borra si quedó de antes)
   var LOCAL_PREFIX = 'peg_evento_';
   var MAX_FOTOS = 8;
@@ -311,6 +324,8 @@
   var _sb = null;
   var _event = null;          // { id, nombre, fecha_evento, venue_id, data: { brief, minuto, montaje, layout } }
   var _isPlanner = false;
+  var _isAdmin = false;         // Alex (PrimaveraMC): privilegios más altos en todos los perfiles
+  var _perfil = null;           // { nombre, rol, foto } del usuario con sesión activa
   var _capitan = null;          // nombre del capitán con sesión abierta (null = planner o solo lectura)
   var _capitanPermitidos = [];  // ids de eventos si el capitán entró con una clave en data.accesos (rol capitan/coordinador)
   var _rolVista = 'cliente';  // perfil de solo ver que abrió la contraseña: cliente (anfitrión) | mesero
@@ -352,19 +367,39 @@
     return { brief: {}, minuto: [], montaje: { fotos: [] }, proveedores: [], layout: null };
   }
 
+  function fotoDeNombre(texto) {
+    var t = normNombre(texto);
+    if (!t) return '';
+    var hit = PERFIL_FOTOS.find(function (p) { return p.re.test(t); });
+    return hit ? hit.foto : '';
+  }
+  function avatarHtml(p, cls) {
+    if (!p || !p.foto) return '';
+    return '<img class="perfil-avatar' + (cls ? ' ' + cls : '') + '" src="' + esc(p.foto) + '" alt="' + esc(p.nombre || 'Perfil') + '">';
+  }
+
   // ── Modo planner / solo lectura ───────────────────────────
   function applyMode() {
     document.body.classList.toggle('peg-view-only', !_isPlanner);
+    document.body.classList.toggle('modo-admin', _isAdmin);
     document.body.classList.toggle('modo-capitan', !!_capitan);
     document.body.classList.toggle('modo-dj', _dj);
     document.body.classList.toggle('modo-vista', _dj || _permitidos.length > 0);
     if ((_dj || _permitidos.length) && window.PEGDJ) window.PEGDJ.activar(_dj ? 'dj' : _rolVista);
     var btn = $('btn-planner-mode');
     if (btn) {
-      btn.innerHTML = _isPlanner
-        ? '<i class="fa-solid fa-unlock"></i> <b>' + (_capitan ? 'Capitán: ' + esc(_capitan) : 'Modo planner') + '</b>'
-        : '<i class="fa-solid fa-lock"></i> <b>' + (_dj ? 'DJ · solo ver' : _capitan ? 'Capitán: ' + esc(_capitan) + ' · solo ver' : 'Solo lectura') + '</b>';
-      btn.title = _isPlanner ? (_capitan ? 'Sesión de capitán activa (clic para salir)' : 'Modo planner activo (clic para salir)') : 'Solo lectura: clic para entrar como planner o capitán';
+      var av = avatarHtml(_perfil, 'sm');
+      var etiqueta = _isPlanner
+        ? (_isAdmin ? 'Admin: ' + esc((_perfil && _perfil.nombre) || 'Alex')
+          : _capitan ? 'Capitán: ' + esc(_capitan)
+          : esc((_perfil && _perfil.nombre) || 'Modo planner'))
+        : (_dj ? esc((_perfil && _perfil.nombre) || 'DJ · solo ver')
+          : _capitan ? 'Capitán: ' + esc(_capitan) + ' · solo ver'
+          : 'Solo lectura');
+      btn.innerHTML = (av || '<i class="fa-solid ' + (_isPlanner ? 'fa-unlock' : 'fa-lock') + '"></i>') + ' <b>' + etiqueta + '</b>';
+      btn.title = _isPlanner
+        ? (_isAdmin ? 'Sesión Admin activa (clic para salir)' : _capitan ? 'Sesión de capitán activa (clic para salir)' : 'Sesión de planner activa (clic para salir)')
+        : 'Solo lectura: clic para entrar';
       btn.classList.toggle('active', _isPlanner);
     }
     updateEventBar();
@@ -372,12 +407,14 @@
   }
 
   function togglePlanner() {
-    if (_dj || _cliente) { _dj = false; _cliente = null; _rolVista = 'cliente'; _permitidos = []; applyMode(); }
+    if (_dj || _cliente) { _dj = false; _cliente = null; _rolVista = 'cliente'; _permitidos = []; _perfil = null; applyMode(); }
     if (_isPlanner || _capitan) {
-      if (!confirm(_capitan ? '¿Cerrar la sesión de capitán? Quedará en modo de solo lectura.' : '¿Salir del modo planner? Quedará en modo de solo lectura.')) return;
+      if (!confirm(_isAdmin ? '¿Cerrar la sesión de Admin? Quedará en modo de solo lectura.' : _capitan ? '¿Cerrar la sesión de capitán? Quedará en modo de solo lectura.' : '¿Salir del modo planner? Quedará en modo de solo lectura.')) return;
+      _isAdmin = false;
       _isPlanner = false;
       _capitan = null;
       _capitanPermitidos = [];
+      _perfil = null;
       applyMode();
       toast('Modo solo lectura.', 'info');
       return;
@@ -460,9 +497,16 @@
       e.preventDefault();
       var pwd = String(input.value || '').trim();
       var cap = CAPITANES.find(function (c) { return c.clave === pwd; });
-      if (pwd === PLANNER_PASSWORD) { _capitan = null; _capitanPermitidos = []; }
-      else if (cap) { _capitan = cap.nombre; _capitanPermitidos = []; }
-      else {
+      if (pwd === ADMIN_PASSWORD) {
+        _isAdmin = true; _capitan = null; _capitanPermitidos = [];
+        _perfil = { nombre: 'Alex', rol: 'Admin', foto: 'assets/perfil-alex.jpg' };
+      } else if (pwd === PLANNER_PASSWORD) {
+        _isAdmin = false; _capitan = null; _capitanPermitidos = [];
+        _perfil = { nombre: 'Jessy y Richard', rol: 'Planner', foto: 'assets/perfil-jessy-richard.jpg' };
+      } else if (cap) {
+        _isAdmin = false; _capitan = cap.nombre; _capitanPermitidos = [];
+        _perfil = { nombre: cap.nombre, rol: 'Capitán', foto: cap.foto || fotoDeNombre(cap.nombre) };
+      } else {
         // Accesos por evento (data.accesos = [{ rol: 'dj' | 'cliente' | 'mesero' | 'capitan', nombre, clave }]):
         // LA CONTRASEÑA IDENTIFICA EL EVENTO, sin importar la URL.
         var sb = client();
@@ -478,8 +522,10 @@
           var acceso = (ev.accesos || []).find(function (a) { return a.clave === pwd; }) || {};
           // Si el acceso en data.accesos tiene rol de capitán/coordinador, entra con el mismo flujo completo de capitán
           if (/^(capitan|coordinador)/.test(normNombre(acceso.rol))) {
+            _isAdmin = false;
             _capitan = acceso.nombre || 'Capitán';
             _capitanPermitidos = lista.map(function (e) { return e.id; });
+            _perfil = { nombre: _capitan, rol: 'Capitán', foto: fotoDeNombre(_capitan) };
             _permitidos = []; _cliente = null; _dj = false;
             _isPlanner = true;
             history.replaceState(null, '', location.pathname);
@@ -491,7 +537,10 @@
             listo();
             return;
           }
+          _isAdmin = false;
           _cliente = ev.id; _dj = acceso.rol === 'dj'; _rolVista = acceso.rol === 'mesero' ? 'mesero' : 'cliente'; _capitan = null; _capitanPermitidos = []; _isPlanner = false;
+          var nomAcc = acceso.nombre || (_dj && pwd === 'DJ' ? 'DJ Alfred' : _dj ? 'DJ' : _rolVista === 'mesero' ? 'Meseros' : 'Anfitriones');
+          _perfil = { nombre: nomAcc, rol: _dj ? 'DJ' : _rolVista === 'mesero' ? 'Meseros' : 'Anfitrión', foto: fotoDeNombre(nomAcc + (pwd === 'DJ' ? ' Alfred' : '')) };
           _permitidos = lista.map(function (e) { return e.id; });
           // Un solo evento: se abre directo. Varios (p. ej. un DJ en varias fiestas): se muestra la lista de SUS eventos
           if (lista.length === 1) history.replaceState(null, '', eventUrl(ev.id));
@@ -510,30 +559,45 @@
       _accesoListo = true;
       gate.remove();
       document.body.classList.remove('acceso-bloqueado');
-      toast(_capitan ? 'Sesión de capitán: ' + _capitan + '.' : 'Modo planner activado.', 'success');
+      toast(_isAdmin ? 'Sesión Admin: Alex (acceso total).' : _capitan ? 'Sesión de capitán: ' + _capitan + '.' : 'Modo planner: Jessy y Richard.', 'success');
       listo();
     };
   }
 
-  // Pide la contraseña; abre sesión de planner o de capitán
+  // Pide la contraseña; abre sesión de admin, planner o capitán
   function entrar(next, soloPlanner) {
-    var pwd = prompt(soloPlanner ? 'Contraseña de planner:' : 'Contraseña de planner o de capitán:');
+    var pwd = prompt(soloPlanner ? 'Contraseña de admin o planner:' : 'Contraseña de admin, planner o capitán:');
     if (pwd === null) return;
     pwd = String(pwd).trim();
-    if (pwd === PLANNER_PASSWORD) {
+    if (pwd === ADMIN_PASSWORD) {
+      _isAdmin = true;
       _capitan = null;
       _capitanPermitidos = [];
+      _perfil = { nombre: 'Alex', rol: 'Admin', foto: 'assets/perfil-alex.jpg' };
       _isPlanner = true;
       applyMode();
-      toast('Modo planner activado.', 'success');
+      toast('Sesión Admin: Alex (acceso total).', 'success');
+      next();
+      return;
+    }
+    if (pwd === PLANNER_PASSWORD) {
+      _isAdmin = false;
+      _capitan = null;
+      _capitanPermitidos = [];
+      _perfil = { nombre: 'Jessy y Richard', rol: 'Planner', foto: 'assets/perfil-jessy-richard.jpg' };
+      _isPlanner = true;
+      applyMode();
+      toast('Modo planner: Jessy y Richard.', 'success');
       next();
       return;
     }
     var cap = CAPITANES.find(function (c) { return c.clave === pwd; });
     if (!cap) { toast('Contraseña incorrecta.', 'error'); return; }
-    if (soloPlanner) { toast('Esta acción es solo para el planner.', 'warning'); return; }
+    if (soloPlanner) { toast('Esta acción es solo para admin o planner.', 'warning'); return; }
+    _isAdmin = false;
     _capitan = cap.nombre;
     _capitanPermitidos = [];
+    _perfil = { nombre: cap.nombre, rol: 'Capitán', foto: cap.foto || fotoDeNombre(cap.nombre) };
     _isPlanner = true;
     ajustarPermisoCapitan();
     applyMode();
@@ -612,7 +676,7 @@
     m.style.zIndex = 60000;
     m.innerHTML = '<form class="venue-picker clave-planner" style="max-width:460px">' +
       '<div class="venue-picker-head"><h2><i class="fa-solid fa-shield-halved"></i> ' + esc(titulo) + '</h2></div>' + mensajeHtml +
-      '<label class="form-label" for="clave-planner-input">Contraseña de planner</label>' +
+      '<label class="form-label" for="clave-planner-input">Contraseña de admin o planner</label>' +
       '<input type="password" id="clave-planner-input" class="form-input" style="width:100%;margin:6px 0 4px" autocomplete="off">' +
       '<p class="acceso-error" id="clave-planner-error" role="alert"></p>' +
       '<div class="vale-acciones"><button type="submit" class="event-btn active">Autorizar</button>' +
@@ -623,7 +687,8 @@
     m.querySelector('#clave-planner-cancelar').onclick = function () { m.remove(); listo(false); };
     m.querySelector('form').onsubmit = function (e) {
       e.preventDefault();
-      if (inp.value !== PLANNER_PASSWORD) { m.querySelector('#clave-planner-error').textContent = 'Contraseña incorrecta. Solo el planner puede autorizarlo.'; inp.select(); return; }
+      var v = String(inp.value || '').trim();
+      if (v !== PLANNER_PASSWORD && v !== ADMIN_PASSWORD) { m.querySelector('#clave-planner-error').textContent = 'Contraseña incorrecta. Solo admin o planner puede autorizarlo.'; inp.select(); return; }
       m.remove();
       _autorizadoHasta = Date.now() + 60000; // la autorización vale un minuto (no se vuelve a pedir al guardar lo autorizado)
       listo(true);
@@ -993,9 +1058,9 @@
     modal.className = 'venue-picker-overlay';
     modal.innerHTML =
       '<div class="venue-picker">' +
-        '<div class="venue-picker-head"><h2>' + esc(_event.nombre) + '</h2></div>' +
+        '<div class="venue-picker-head"><div class="perfil-head">' + avatarHtml(_perfil, 'md') + '<h2>' + esc(_event.nombre) + '</h2></div></div>' +
         '<p>' + (fecha ? esc(fecha.charAt(0).toUpperCase() + fecha.slice(1)) + ' · ' : '') +
-          (_isPlanner ? (_capitan ? 'Sesión de capitán: <strong>' + esc(_capitan) + '</strong> (edición habilitada). ¿Qué deseas editar?' : 'Sesión de <strong>planner</strong>. ¿Qué quieres hacer?') : 'Estás en <strong>solo lectura</strong>. ¿Qué quieres hacer?') + '</p>' +
+          (_isPlanner ? (_isAdmin ? 'Sesión <strong>Admin: ' + esc((_perfil && _perfil.nombre) || 'Alex') + '</strong>. ¿Qué quieres hacer?' : _capitan ? 'Sesión de capitán: <strong>' + esc(_capitan) + '</strong> (edición habilitada). ¿Qué deseas editar?' : 'Sesión de <strong>' + esc((_perfil && _perfil.nombre) || 'planner') + '</strong>. ¿Qué quieres hacer?') : 'Estás en <strong>solo lectura</strong>. ¿Qué quieres hacer?') + '</p>' +
         (b.wifi_red || b.wifi_clave ? '<p class="wifi-aviso"><i class="fa-solid fa-wifi"></i> Wi-Fi para invitados: <strong>' + esc(b.wifi_red || '') + '</strong>' + (b.wifi_clave ? ' · Contraseña: <strong>' + esc(b.wifi_clave) + '</strong>' : '') + '</p>' : '') +
         '<div class="venue-grid">' +
           (_isPlanner && !esBodega() ? '<button class="venue-card" data-w="staff"><i class="fa-solid fa-user-tie"></i><strong>Staff y mesas</strong><span>Agrega meseros, asigna qué mesas atiende cada uno y revisa radios.</span></button>' : '') +
@@ -1037,8 +1102,9 @@
     modal.className = 'venue-picker-overlay';
     modal.innerHTML =
       '<div class="venue-picker start-chooser">' +
-        '<div class="venue-picker-head"><h2>' + (_capitan ? 'Hola, ' + esc(_capitan) : '¿Qué quieres hacer primero?') + '</h2></div>' +
-        '<p>' + (_capitan ? 'Abre uno de los eventos que tienes asignados.' : 'Puedes empezar por cualquiera: el brief y el plano quedan guardados en el mismo evento.') + '</p>' +
+        '<div class="venue-picker-head"><div class="perfil-head">' + avatarHtml(_perfil, 'lg') + '<div><h2>' + (_perfil && _perfil.nombre ? 'Hola, ' + esc(_perfil.nombre) : '¿Qué quieres hacer primero?') + '</h2>' +
+        (_isAdmin ? '<span class="perfil-rol-badge">Admin · acceso total</span>' : _perfil && _perfil.rol ? '<span class="perfil-rol-badge">' + esc(_perfil.rol) + '</span>' : '') + '</div></div></div>' +
+        '<p>Puedes empezar por cualquiera: el brief y el plano quedan guardados en el mismo evento.</p>' +
         '<div class="venue-grid">' + (_capitan ? '' :
           '<button class="venue-card" data-go="brief"><i class="fa-solid fa-clipboard-list"></i>' +
             '<strong>Llenar el brief</strong><span>Cuestionario del evento con el cliente: datos, menú, montaje, minuto a minuto y fotos.</span></button>' +
@@ -1099,7 +1165,7 @@
     modal.className = 'venue-picker-overlay';
     modal.innerHTML =
       '<div class="venue-picker">' +
-        '<div class="venue-picker-head"><h2>' + (_capitan ? 'Hola, ' + esc(_capitan) + ' · Tus eventos asignados' : 'Eventos guardados') + '</h2>' +
+        '<div class="venue-picker-head"><div class="perfil-head">' + avatarHtml(_perfil, 'md') + '<h2>' + (_capitan ? 'Hola, ' + esc(_capitan) + ' · Tus eventos asignados' : _dj && _perfil ? esc(_perfil.nombre) + ' · Tus eventos' : 'Eventos guardados') + '</h2></div>' +
         (soloCapitanInicio ? '' : '<button class="venue-picker-close" title="Cerrar"><i class="fa-solid fa-xmark"></i></button>') + '</div>' +
         '<p>' + (_capitan ? 'Elige el evento al que quieres entrar.' : 'Elige el evento. Si no recuerdas el nombre, búscalo por festejados, tipo de evento, fecha o salón.' + (_isPlanner ? '' : ' Para crear o editar se pide la contraseña de planner.')) + '</p>' +
         '<input class="form-input eventos-buscar" id="events-buscar" type="search" placeholder="Buscar: nombre, festejados, tipo, fecha o salón…">' +
@@ -1786,8 +1852,8 @@
     var html =
       '<div class="brief-shell">' +
         '<header class="brief-head">' +
-          '<div><span class="brief-kicker">Brief de Evento · Primavera Events Group</span>' +
-          '<h2>' + esc(_event.nombre) + '</h2></div>' +
+          '<div class="perfil-head">' + avatarHtml(_perfil, 'md') + '<div><span class="brief-kicker">Brief de Evento · Primavera Events Group</span>' +
+          '<h2>' + esc(_event.nombre) + '</h2></div></div>' +
           '<div class="brief-head-actions">' +
             (ro ? '<span class="brief-ro"><i class="fa-solid fa-eye"></i> Solo lectura</span>' : '') +
             (!esBodega() && (_isPlanner || (Array.isArray(d.staff) && d.staff.length)) ? '<button type="button" class="btn-ghost" id="brief-staff" title="Staff del evento: meseros, mesas y radios"><i class="fa-solid fa-user-tie"></i> Staff</button>' : '') +
@@ -2132,7 +2198,9 @@
     hora12: hora12,
     syncMinuto: function () { if (_event) syncMinuto(_event.data); },
     isPlanner: function () { return _isPlanner; },
-    // Presupuesto, pagos y datos internos: solo el planner
+    esAdmin: function () { return _isAdmin; },
+    perfil: function () { return _perfil; },
+    // Presupuesto, pagos y datos internos: solo admin y planner
     verSensible: function () { return _isPlanner && !_capitan; },
     capitan: function () { return _capitan; },
     excelInvitados: urlExcelInvitados,
