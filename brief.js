@@ -1083,6 +1083,46 @@
     Array.prototype.forEach.call(document.querySelectorAll('.venue-picker-overlay'), function (m) { m.remove(); });
   }
 
+  // Condensado de faltantes, incongruencias y recordatorio de revisión con bodega para Capitán / Coordinador
+  function condensadoCapitanHtml(ev) {
+    var d = analizarEvento(ev);
+    var lista = [];
+    d.incongruencias.forEach(function (x) { lista.push({ tipo: 'Incongruencia', cls: 'danger', txt: x }); });
+    d.pendientes.forEach(function (x) { lista.push({ tipo: 'Requisición / Por confirmar', cls: 'gold', txt: x }); });
+    d.faltantes.forEach(function (x) { lista.push({ tipo: 'Faltante', cls: 'warn', txt: x }); });
+    d.staff.faltantes.forEach(function (x) { lista.push({ tipo: 'Personal', cls: 'warn', txt: x }); });
+    if (d.faltaReporte2h) lista.push({ tipo: 'Reporte c/2h', cls: 'danger', txt: 'Han pasado más de 2 horas sin enviar reporte de progreso de hoy.' });
+
+    var modHtml = '<div class="cond-mod-row">' + d.modulos.map(function (m) {
+      return '<span class="ev-chip ' + (m.ok ? 'ok' : m.pct >= 50 ? 'gold' : 'danger') + '">' + esc(m.nombre) + ': ' + esc(m.txt) + '</span>';
+    }).join('') + '</div>';
+
+    var itemsHtml = lista.length
+      ? '<ul class="cond-lista cap-cond-lista">' + lista.map(function (f) {
+          return '<li><span class="cond-tag tag-' + f.cls + '">' + esc(f.tipo) + '</span> <span>' + esc(f.txt) + '</span></li>';
+        }).join('') + '</ul>'
+      : '<p class="exec-det-ok"><i class="fa-solid fa-circle-check"></i> Sin faltantes ni incongruencias registradas. Recuerda validar e inventariar todo al recibir de bodega.</p>';
+
+    return '<section class="cap-condensado">' +
+      '<div class="cap-bodega-aviso">' +
+        '<h4><i class="fa-solid fa-boxes-packing"></i> Recordatorio operativo · Revisión 1 día antes del evento</h4>' +
+        '<p>Revisa y resuelve todos los <strong>faltantes, incongruencias y artículos por confirmar</strong> de tu <strong>requisición (mobiliario, insumos y suministros)</strong> <strong>al menos un día antes del evento</strong> para que <strong>bodega</strong> pueda confirmar y surtir completo.</p>' +
+        '<p><strong>Al recibir tu surtido de bodega:</strong> cuenta, inventaría y revisa el estado de todo el mobiliario y suministros al llegar, para evitar faltantes, sobrantes o piezas en mal estado, y <strong>documenta cualquier novedad</strong> en <em>Coordinación</em>.</p>' +
+      '</div>' +
+      '<div class="cap-cond-head">' +
+        '<h3><i class="fa-solid fa-clipboard-list"></i> Condensado de tu evento (' + lista.length + ' punto(s) por atender · ' + d.score + '% listo)</h3>' +
+        '<span class="ev-pill pill-' + d.estado + ' urg-' + d.urgencia + '">' + esc(d.cuentaRegresiva) + '</span>' +
+      '</div>' +
+      modHtml +
+      itemsHtml +
+      '<div class="cap-cond-actions">' +
+        '<button type="button" class="event-btn active" data-w="vale"><i class="fa-solid fa-clipboard-check"></i> Revisar Requisición</button>' +
+        '<button type="button" class="event-btn" data-w="staff"><i class="fa-solid fa-user-tie"></i> Revisar Staff</button>' +
+        '<button type="button" class="event-btn" data-w="coord"><i class="fa-solid fa-satellite-dish"></i> Documentar / Reporte c/2h</button>' +
+      '</div>' +
+    '</section>';
+  }
+
   // ── Bienvenida al abrir un evento: ¿qué quieres hacer? ──
   function openEventWelcome() {
     // DJ y cliente: eligen entre el plano en 3D y el minuto a minuto
@@ -1094,12 +1134,13 @@
     var modal = document.createElement('div');
     modal.className = 'venue-picker-overlay';
     modal.innerHTML =
-      '<div class="venue-picker">' +
+      '<div class="venue-picker' + (_capitan && !esBodega() ? ' exec-modal' : '') + '">' +
         '<div class="venue-picker-head"><div class="perfil-head">' + avatarHtml(_perfil, 'md') + '<div><h2>' + esc(_event.nombre) + '</h2>' +
         (_isAdmin ? '<span class="perfil-rol-badge">Admin · acceso total</span>' : _perfil && _perfil.rol ? '<span class="perfil-rol-badge">' + esc(_perfil.rol) + '</span>' : '') + '</div></div></div>' +
         '<p>' + (fecha ? esc(fecha.charAt(0).toUpperCase() + fecha.slice(1)) + ' · ' : '') +
           (_isPlanner ? (_isAdmin ? 'Sesión <strong>Admin: ' + esc((_perfil && _perfil.nombre) || 'Alex Salomón') + '</strong>. ¿Qué deseas hacer?' : _capitan ? 'Sesión de <strong>' + esc(rolActualCapitan()) + ': ' + esc(_capitan) + '</strong> (edición habilitada). ¿Qué deseas hacer?' : 'Sesión de <strong>' + esc((_perfil && _perfil.nombre) || 'planner') + '</strong>. ¿Qué deseas hacer?') : 'Estás en <strong>solo lectura</strong>. ¿Qué quieres hacer?') + '</p>' +
         (b.wifi_red || b.wifi_clave ? '<p class="wifi-aviso"><i class="fa-solid fa-wifi"></i> Wi-Fi para invitados: <strong>' + esc(b.wifi_red || '') + '</strong>' + (b.wifi_clave ? ' · Contraseña: <strong>' + esc(b.wifi_clave) + '</strong>' : '') + '</p>' : '') +
+        (_capitan && !esBodega() ? condensadoCapitanHtml(_event) : '') +
         '<div class="venue-grid">' +
           '<button class="venue-card" data-w="brief"><i class="fa-solid fa-clipboard-list"></i><strong>' + (_isPlanner ? 'Llenar / editar Brief' : 'Ver el brief') + '</strong><span>' + (_isPlanner ? 'Datos del evento, menú, montaje, minuto a minuto y fotos.' : 'Datos del evento, minuto a minuto y fotos del montaje.') + '</span></button>' +
           '<button class="venue-card" data-w="plano"><i class="fa-solid fa-map-location-dot"></i><strong>' + (_isPlanner ? 'Maquetar / ver Plano (2D y 3D)' : 'Ver el plano') + '</strong><span>' + (_isPlanner ? 'Editar o visualizar la distribución del salón en 2D y 3D.' : 'Distribución del salón en 2D y 3D.') + '</span></button>' +
