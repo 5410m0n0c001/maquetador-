@@ -390,12 +390,13 @@
     var btn = $('btn-planner-mode');
     if (btn) {
       var av = avatarHtml(_perfil, 'sm');
+      var rolCap = rolActualCapitan();
       var etiqueta = _isPlanner
-        ? (_isAdmin ? 'Admin: ' + esc((_perfil && _perfil.nombre) || 'Alex')
-          : _capitan ? 'Capitán: ' + esc(_capitan)
+        ? (_isAdmin ? 'Admin: ' + esc((_perfil && _perfil.nombre) || 'Alex Salomón')
+          : _capitan ? esc(rolCap) + ': ' + esc(_capitan)
           : esc((_perfil && _perfil.nombre) || 'Modo planner'))
         : (_dj ? esc((_perfil && _perfil.nombre) || 'DJ · solo ver')
-          : _capitan ? 'Capitán: ' + esc(_capitan) + ' · solo ver'
+          : _capitan ? esc(rolCap) + ': ' + esc(_capitan) + ' · solo ver'
           : 'Solo lectura');
       btn.innerHTML = (av || '<i class="fa-solid ' + (_isPlanner ? 'fa-unlock' : 'fa-lock') + '"></i>') + ' <b>' + etiqueta + '</b>';
       btn.title = _isPlanner
@@ -448,6 +449,23 @@
       return a === b || a.indexOf(b + ' ') === 0 || (a.length >= 3 && b.indexOf(a + ' ') === 0);
     });
   }
+  // Determina el rol exacto del capitán/coordinador en un evento dado ('Coordinador' o 'Capitán')
+  function rolEnStaff(staff, nombre) {
+    var b = normNombre(nombre);
+    if (!b) return '';
+    var hit = (Array.isArray(staff) ? staff : []).find(function (p) {
+      var rol = normNombre(p.rol), a = normNombre(p.nombre);
+      if (!a || !/^(capitan|coordinador)/.test(rol)) return false;
+      return a === b || a.indexOf(b + ' ') === 0 || (a.length >= 3 && b.indexOf(a + ' ') === 0);
+    });
+    if (!hit) return '';
+    return /^coordinador/.test(normNombre(hit.rol)) ? 'Coordinador' : 'Capitán';
+  }
+  function rolActualCapitan() {
+    if (!_capitan) return '';
+    var r = _event ? rolEnStaff(_event.data && _event.data.staff, _capitan) : '';
+    return r || 'Capitán / Coordinador';
+  }
   // Determina si el evento pertenece al capitán (por Staff o por acceso de capitán en data.accesos)
   function esEventoDeCapitan(id, staff) {
     if (!_capitan) return false;
@@ -459,6 +477,7 @@
     if (!_capitan) return;
     var antes = _isPlanner;
     _isPlanner = !_event || esEventoDeCapitan(_event.id, _event.data.staff);
+    if (_perfil) _perfil.rol = rolActualCapitan();
     if (antes && !_isPlanner) toast('Este evento no te está asignado: solo puedes verlo.', 'warning');
   }
   // ── Acceso: al abrir la app no se muestra nada hasta escribir la contraseña de planner o de capitán ──
@@ -506,7 +525,7 @@
         _perfil = { nombre: 'Jessy y Richard', rol: 'Planner', foto: 'assets/perfil-jessy-richard.jpg' };
       } else if (cap) {
         _isAdmin = false; _capitan = cap.nombre; _capitanPermitidos = [];
-        _perfil = { nombre: cap.nombre, rol: 'Capitán', foto: cap.foto || fotoDeNombre(cap.nombre) };
+        _perfil = { nombre: cap.nombre, rol: 'Capitán / Coordinador', foto: cap.foto || fotoDeNombre(cap.nombre) };
       } else {
         // Accesos por evento (data.accesos = [{ rol: 'dj' | 'cliente' | 'mesero' | 'capitan', nombre, clave }]):
         // LA CONTRASEÑA IDENTIFICA EL EVENTO, sin importar la URL.
@@ -1079,7 +1098,7 @@
         '<div class="venue-picker-head"><div class="perfil-head">' + avatarHtml(_perfil, 'md') + '<div><h2>' + esc(_event.nombre) + '</h2>' +
         (_isAdmin ? '<span class="perfil-rol-badge">Admin · acceso total</span>' : _perfil && _perfil.rol ? '<span class="perfil-rol-badge">' + esc(_perfil.rol) + '</span>' : '') + '</div></div></div>' +
         '<p>' + (fecha ? esc(fecha.charAt(0).toUpperCase() + fecha.slice(1)) + ' · ' : '') +
-          (_isPlanner ? (_isAdmin ? 'Sesión <strong>Admin: ' + esc((_perfil && _perfil.nombre) || 'Alex Salomón') + '</strong>. ¿Qué deseas hacer?' : _capitan ? 'Sesión de capitán: <strong>' + esc(_capitan) + '</strong> (edición habilitada). ¿Qué deseas hacer?' : 'Sesión de <strong>' + esc((_perfil && _perfil.nombre) || 'planner') + '</strong>. ¿Qué deseas hacer?') : 'Estás en <strong>solo lectura</strong>. ¿Qué quieres hacer?') + '</p>' +
+          (_isPlanner ? (_isAdmin ? 'Sesión <strong>Admin: ' + esc((_perfil && _perfil.nombre) || 'Alex Salomón') + '</strong>. ¿Qué deseas hacer?' : _capitan ? 'Sesión de <strong>' + esc(rolActualCapitan()) + ': ' + esc(_capitan) + '</strong> (edición habilitada). ¿Qué deseas hacer?' : 'Sesión de <strong>' + esc((_perfil && _perfil.nombre) || 'planner') + '</strong>. ¿Qué deseas hacer?') : 'Estás en <strong>solo lectura</strong>. ¿Qué quieres hacer?') + '</p>' +
         (b.wifi_red || b.wifi_clave ? '<p class="wifi-aviso"><i class="fa-solid fa-wifi"></i> Wi-Fi para invitados: <strong>' + esc(b.wifi_red || '') + '</strong>' + (b.wifi_clave ? ' · Contraseña: <strong>' + esc(b.wifi_clave) + '</strong>' : '') + '</p>' : '') +
         '<div class="venue-grid">' +
           '<button class="venue-card" data-w="brief"><i class="fa-solid fa-clipboard-list"></i><strong>' + (_isPlanner ? 'Llenar / editar Brief' : 'Ver el brief') + '</strong><span>' + (_isPlanner ? 'Datos del evento, menú, montaje, minuto a minuto y fotos.' : 'Datos del evento, minuto a minuto y fotos del montaje.') + '</span></button>' +
@@ -1181,19 +1200,24 @@
         C.diferencias(ev, els).forEach(function (df) { if (df && df.texto) incongruencias.push(df.texto); });
       }
       // Incongruencias en listas de invitados de mesas
-      var invEnMesas = 0, mesasConLista = 0, mesasDescuadradas = 0;
+      var invEnMesas = 0, mesasConLista = 0, mesasVacias = 0, mesasDescuadradasDet = [];
       (L.banquete || []).concat(L.principal || []).forEach(function (m) {
         var lista = m.mesaConfig && Array.isArray(m.mesaConfig.invitados) ? m.mesaConfig.invitados : [];
+        var ch = parseInt(m.chairs, 10) || 0;
         if (lista.length) {
           mesasConLista++;
           var suma = lista.reduce(function (s, p) { return s + (parseInt(p.pases, 10) || 1); }, 0);
           invEnMesas += suma;
-          var ch = parseInt(m.chairs, 10) || 0;
-          if (ch && suma !== ch) mesasDescuadradas++;
+          if (ch && suma !== ch) {
+            var nomM = (m.mesaConfig && m.mesaConfig.mesaNum) ? ('Mesa ' + m.mesaConfig.mesaNum) : (m.name || 'Mesa principal');
+            mesasDescuadradasDet.push(nomM + ': ' + suma + ' inv. vs ' + ch + ' sillas');
+          }
+        } else if (ch > 0) {
+          mesasVacias++;
         }
       });
-      if (mesasDescuadradas > 0) {
-        incongruencias.push('Lista de invitados: ' + mesasDescuadradas + ' mesa(s) tienen diferente número de invitados que de sillas.');
+      if (mesasDescuadradasDet.length > 0) {
+        incongruencias.push('Lista de invitados desfasada (' + mesasDescuadradasDet.length + ' mesa(s)): ' + mesasDescuadradasDet.join(' · '));
       }
       if (mesasConLista > 0 && inv > 0 && invEnMesas !== inv) {
         incongruencias.push('Invitados en mesas: hay ' + invEnMesas + ' asignados y el brief indica ' + inv + '.');
@@ -1201,7 +1225,7 @@
       // Incongruencias entre requisición guardada y cálculo del plano
       var vale = d.vale || {};
       var valeItems = Array.isArray(vale.items) ? vale.items : [];
-      var reqDesfasadas = 0, reqPorConfirmar = 0;
+      var reqDesfasadasDet = [], reqPorConfirmar = 0;
       if (valeItems.length && C && C.calcular) {
         var calcRes = C.calcular(ev);
         var calcMap = {};
@@ -1210,12 +1234,14 @@
           if (vi.cant === '' || vi.cant == null) { reqPorConfirmar++; return; }
           var k = normNombre(vi.nombre);
           if (calcMap[k] !== undefined && calcMap[k] !== '' && parseInt(calcMap[k], 10) !== parseInt(vi.cant, 10)) {
-            reqDesfasadas++;
+            reqDesfasadasDet.push(vi.nombre + ' (req: ' + vi.cant + ' vs plano: ' + calcMap[k] + ')');
           }
         });
       }
-      if (reqDesfasadas > 0) {
-        incongruencias.push('Requisición: ' + reqDesfasadas + ' artículo(s) no coinciden con las cantidades del plano.');
+      if (reqDesfasadasDet.length > 0) {
+        reqDesfasadasDet.forEach(function (txt) {
+          incongruencias.push('Requisición vs plano — ' + txt);
+        });
       }
     }
 
@@ -1226,18 +1252,28 @@
       if (!inv) faltantes.push('Sin número de invitados');
       if (!b.venue_red && !b.venue_externo && !layout.venueId) faltantes.push('Sin salón / venue definido');
       if (!b.hora_inicio) faltantes.push('Sin hora de inicio');
+      if (!b.hora_cierre) faltantes.push('Sin hora de cierre');
       var tieneMenu = !!(b.proteina || (b.tiempos_menu && Object.keys(b.tiempos_menu).length));
       if (!tieneMenu) faltantes.push('Sin menú definido');
+      if (!b.esquema_bebidas && !(b.tipo_barra && b.tipo_barra.length) && !b.bebidas_otro) faltantes.push('Sin esquema de bebidas / barra');
       var tieneMontaje = !!((d.montaje && d.montaje.nombre) || b.manteleria || b.vajilla_color);
       if (!tieneMontaje) faltantes.push('Sin montaje capturado');
+      if (!(d.montaje && Array.isArray(d.montaje.fotos) && d.montaje.fotos.length)) faltantes.push('Sin fotos del montaje / centro de mesa');
       var tieneMinuto = Array.isArray(d.minuto) && d.minuto.length > 0;
       if (!tieneMinuto) faltantes.push('Sin minuto a minuto');
       if (!totalMesas) faltantes.push('Sin mesas en el plano');
       var hayListaInv = (L.banquete || []).some(function (m) { return m.mesaConfig && Array.isArray(m.mesaConfig.invitados) && m.mesaConfig.invitados.length > 0; });
-      if (inv > 0 && !hayListaInv) faltantes.push('Falta lista de invitados asignada por mesa');
+      if (inv > 0 && !hayListaInv) faltantes.push('Falta lista de invitados asignada por mesa (0/' + inv + ' asignados)');
+      else if (inv > 0 && mesasVacias > 0) faltantes.push('Lista de invitados incompleta: ' + mesasVacias + ' mesa(s) aún sin invitados asignados');
       if (!d.vale || !Array.isArray(d.vale.items) || !d.vale.items.length) faltantes.push('Requisición sin generar');
+      if (!b.hora_montaje) faltantes.push('Sin horario de montaje en logística');
       (d.proveedores || []).forEach(function (p) {
-        if (p.servicio && !p.nombre) faltantes.push('Proveedor sin nombre: ' + p.servicio);
+        var srv = p.servicio && p.servicio !== 'Otro' ? p.servicio : (p.nombre || 'Proveedor');
+        var detF = [];
+        if (p.servicio && !p.nombre) detF.push('nombre');
+        if (!p.telefono) detF.push('teléfono');
+        if (!p.llegada) detF.push('hora de llegada');
+        if (detF.length) faltantes.push('Proveedor ' + srv + ': falta ' + detF.join(', '));
       });
     }
 
@@ -1254,10 +1290,11 @@
       (d.pendientesAnfitrion || []).forEach(function (p) { addP('Anfitrión: ' + p); });
       ((d.vale && d.vale.pendientes) || []).forEach(addP);
       ((d.vale && d.vale.items) || []).forEach(function (vi) {
-        if (vi.cant === '' || vi.cant == null) addP('Por confirmar en requisición: ' + vi.nombre);
+        if (vi.cant === '' || vi.cant == null) addP('Cantidad por confirmar en requisición: ' + vi.nombre);
+        if (vi.opciones && vi.opciones.length) addP('Elegir modelo en requisición: ' + vi.nombre + ' (' + (vi.cant || '?') + ' pz)');
       });
       if (/por confirmar|por definir/i.test(b.observaciones || '')) {
-        addP('Notas en observaciones con elementos "por confirmar / por definir".');
+        addP('Observaciones del brief mencionan puntos "por confirmar / por definir".');
       }
     }
 
@@ -1273,6 +1310,14 @@
       ? (L.banquete || []).filter(function (m) { var mn = m.mesaConfig && m.mesaConfig.mesaNum; return mn && !mesasConMesero[String(mn)]; }).length
       : 0;
     if (mesasSinMesero > 0) incongruencias.push('Staff: ' + mesasSinMesero + ' mesa(s) sin mesero asignado.');
+
+    var staffFaltantes = [];
+    if (!esBod) {
+      if (!capitanes.length) staffFaltantes.push('Falta asignar Capitán / Coordinador en Staff');
+      if (meseros.length < sugeridosMeseros) staffFaltantes.push('Faltan ' + (sugeridosMeseros - meseros.length) + ' mesero(s) (' + meseros.length + ' de ' + sugeridosMeseros + ' sugeridos para ' + (inv || totalLugares) + ' invitados)');
+      if (meseros.length > 0 && mesasSinMesero > 0) staffFaltantes.push('Faltan asignar ' + mesasSinMesero + ' mesa(s) a meseros');
+      if (st.length > 0 && !(d.coordinacion && d.coordinacion.briefEquipo && d.coordinacion.briefEquipo.hecho)) staffFaltantes.push('Brief con el equipo aún no marcado en Coordinación');
+    }
 
     var staffTexto = esBod ? 'N/A'
       : staffCompleto ? 'Completo (' + capitanes.length + ' cap., ' + meseros.length + ' meseros)'
@@ -1297,19 +1342,26 @@
       Array.isArray(d.minuto) && d.minuto.length > 0];
     var briefPct = Math.round(briefCampos.filter(Boolean).length / briefCampos.length * 100);
     var planoPct = !totalMesas ? 0 : (inv && totalLugares === inv && !incongruencias.some(function (x) { return /plano|lugares/i.test(x); }) ? 100 : 70);
-    var invPct = !inv ? 0 : (function () {
-      var mesasLista = (L.banquete || []).concat(L.principal || []);
-      var asignados = mesasLista.reduce(function (s, m) {
-        var l = m.mesaConfig && Array.isArray(m.mesaConfig.invitados) ? m.mesaConfig.invitados : [];
-        return s + l.reduce(function (a, p) { return a + (parseInt(p.pases, 10) || 1); }, 0);
-      }, 0);
-      return Math.min(100, Math.round(asignados / inv * 100));
-    })();
+    var invAsignadosTotal = (L.banquete || []).concat(L.principal || []).reduce(function (s, m) {
+      var l = m.mesaConfig && Array.isArray(m.mesaConfig.invitados) ? m.mesaConfig.invitados : [];
+      return s + l.reduce(function (a, p) { return a + (parseInt(p.pases, 10) || 1); }, 0);
+    }, 0);
+    var invPct = !inv ? 0 : Math.min(100, Math.round(invAsignadosTotal / inv * 100));
     var reqPct = !(d.vale && d.vale.items && d.vale.items.length) ? 0
       : Math.max(25, 100 - Math.min(60, pendientes.length * 3) - (incongruencias.some(function (x) { return /requisici/i.test(x); }) ? 25 : 0));
     var staffPct = !sugeridosMeseros ? (capitanes.length ? 100 : 0)
       : Math.min(100, Math.round(((capitanes.length ? 30 : 0) + Math.min(1, meseros.length / sugeridosMeseros) * 70)));
     var score = esBod ? 100 : Math.round((briefPct * 0.25) + (planoPct * 0.25) + (invPct * 0.15) + (reqPct * 0.15) + (staffPct * 0.20));
+
+    // Resumen compacto por módulo (para ver estado completo de un vistazo en cada evento)
+    var modulos = esBod ? [] : [
+      { nombre: 'Brief', pct: briefPct, ok: briefPct === 100, txt: briefPct === 100 ? 'Completo' : briefPct + '% (' + briefCampos.filter(function (x) { return !x; }).length + ' faltante(s))' },
+      { nombre: 'Plano', pct: planoPct, ok: planoPct === 100, txt: !totalMesas ? 'Sin mesas' : (totalMesas + ' mesas · ' + totalLugares + '/' + (inv || '?') + ' lugares') },
+      { nombre: 'Invitados', pct: invPct, ok: inv > 0 && invAsignadosTotal === inv && !mesasDescuadradasDet.length, txt: inv ? (invAsignadosTotal + '/' + inv + ' asignados') : 'Sin definir' },
+      { nombre: 'Requisición', pct: reqPct, ok: reqPct >= 90 && !reqPorConfirmar && !(reqDesfasadasDet && reqDesfasadasDet.length), txt: !(d.vale && d.vale.items && d.vale.items.length) ? 'Sin generar' : (d.vale.items.length + ' arts. · ' + reqPorConfirmar + ' por confirmar') },
+      { nombre: 'Personal', pct: staffPct, ok: staffCompleto && !mesasSinMesero, txt: staffTexto },
+      { nombre: 'Reportes c/2h', pct: reportes2h.length ? 100 : 0, ok: reportes2h.length > 0 && !tieneNovedad && !faltaReporte2h, txt: reportes2h.length ? (reportes2h.length + ' reporte(s)' + (tieneNovedad ? ' · con novedad' : '')) : (esDiaEvento ? 'Sin reporte hoy' : 'Sin reportes aún') }
+    ];
 
     // 7. Clasificación de estado
     var estado = 'activo';
@@ -1320,10 +1372,11 @@
     return {
       esBod: esBod, esPrueba: esPrueba, estado: estado,
       fechaStr: fechaStr, diasFaltan: diasFaltan, cuentaRegresiva: cuentaRegresiva, urgencia: urgencia,
-      invitados: inv, lugares: totalLugares, mesas: totalMesas,
+      invitados: inv, lugares: totalLugares, mesas: totalMesas, invAsignados: invAsignadosTotal,
       score: score, ejes: { brief: briefPct, plano: planoPct, invitados: invPct, req: reqPct, staff: staffPct },
+      modulos: modulos,
       faltantes: faltantes, incongruencias: incongruencias, pendientes: pendientes,
-      staff: { completo: staffCompleto, capitanes: capitanes.length, meseros: meseros.length, sugeridos: sugeridosMeseros, texto: staffTexto },
+      staff: { completo: staffCompleto, capitanes: capitanes.length, capNombres: capitanes.map(function (c) { return (c.nombre || '') + (c.rol ? ' (' + c.rol + ')' : ''); }).filter(Boolean), meseros: meseros.length, sugeridos: sugeridosMeseros, texto: staffTexto, faltantes: staffFaltantes },
       reportes2h: reportes2h, bitacoraInc: bitacoraInc, ultimoRep: ultimoRep, minsDesdeRep: minsDesdeRep,
       tieneNovedad: tieneNovedad, faltaReporte2h: faltaReporte2h
     };
@@ -1499,6 +1552,9 @@
           if (d) {
             var lblE = d.estado === 'activo' ? d.cuentaRegresiva : d.estado === 'incompleto' ? 'Incompleto · ' + d.cuentaRegresiva : d.estado === 'celebrado' ? 'Celebrado' : (d.esBod ? 'Bodega' : 'Prueba / Inactivo');
             badgeEstado = '<span class="ev-pill pill-' + d.estado + ' urg-' + d.urgencia + '">' + esc(lblE) + '</span>';
+          } else if (_capitan) {
+            var miRolEv = rolEnStaff(ev.staff, _capitan);
+            if (miRolEv) badgeEstado = '<span class="ev-pill pill-activo urg-normal">' + esc(miRolEv) + '</span>';
           }
           var miniAlertas = '';
           if (d && !d.esBod && d.estado !== 'celebrado') {
@@ -1570,20 +1626,40 @@
               ultRepHtml = '<div class="exec-rep-box st-incidente"><div class="exec-rep-head"><i class="fa-solid fa-bell"></i> <b>Sin reporte de hoy</b> — El capitán/coordinador aún no registra su nota cada 2 horas.</div></div>';
             }
 
-            var detList = function (titulo, icono, arr, cls) {
-              if (!arr.length) return '';
-              return '<div class="exec-det-block ' + cls + '"><h4><i class="fa-solid ' + icono + '"></i> ' + titulo + ' (' + arr.length + ')</h4><ul>' +
-                arr.slice(0, 12).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') +
-                (arr.length > 12 ? '<li>…y ' + (arr.length - 12) + ' más</li>' : '') +
-              '</ul></div>';
+            var detList = function (titulo, icono, arr, cls, emptyMsg) {
+              return '<div class="exec-det-block ' + cls + (arr.length ? '' : ' det-ok') + '"><h4><i class="fa-solid ' + (arr.length ? icono : 'fa-circle-check') + '"></i> ' + titulo + ' (' + arr.length + ')</h4>' +
+                (arr.length
+                  ? '<ul>' + arr.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'
+                  : '<p class="exec-det-ok">' + esc(emptyMsg || 'Todo completo') + '</p>') +
+              '</div>';
             };
-            var repsListHtml = d.reportes2h.length ? (
-              '<div class="exec-det-block det-rep"><h4><i class="fa-solid fa-satellite-dish"></i> Historial de reportes cada 2 h (' + d.reportes2h.length + ')</h4><ul>' +
-              d.reportes2h.slice(0, 8).map(function (r) {
-                var st = r.estado === 'incidente' ? '🔴 Novedad' : r.estado === 'atencion' ? '🟡 Atención' : '🟢 En orden';
-                return '<li><b>' + esc(hora12(r.hora || '')) + '</b> · ' + st + ' · <em>' + esc(r.autor || 'Coord.') + '</em>: ' + esc(r.texto) + '</li>';
-              }).join('') + '</ul></div>'
-            ) : '';
+            var staffBlockHtml = '<div class="exec-det-block det-staff' + (d.staff.faltantes.length ? ' det-warn' : ' det-ok') + '">' +
+              '<h4><i class="fa-solid fa-user-tie"></i> Personal / Staff (' + (d.staff.completo ? 'Completo' : 'Pendiente') + ')</h4>' +
+              '<p class="exec-det-meta">' +
+                (d.staff.capNombres.length ? '<b>Capitán / Coord.:</b> ' + esc(d.staff.capNombres.join(', ')) + '<br>' : '<b>Capitán / Coord.:</b> Sin asignar<br>') +
+                '<b>Meseros:</b> ' + d.staff.meseros + ' de ' + d.staff.sugeridos + ' sugeridos' +
+              '</p>' +
+              (d.staff.faltantes.length
+                ? '<ul>' + d.staff.faltantes.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'
+                : '<p class="exec-det-ok">Personal completo y asignado.</p>') +
+            '</div>';
+            var repsListHtml = '<div class="exec-det-block det-rep"><h4><i class="fa-solid fa-satellite-dish"></i> Reportes c/2h y bitácora (' + (d.reportes2h.length + d.bitacoraInc.length) + ')</h4>' +
+              ((d.reportes2h.length || d.bitacoraInc.length) ? '<ul>' +
+                d.reportes2h.map(function (r) {
+                  var st = r.estado === 'incidente' ? '🔴 Novedad' : r.estado === 'atencion' ? '🟡 Atención' : '🟢 En orden';
+                  return '<li><b>' + esc(hora12(r.hora || '')) + '</b> · ' + st + ' · <em>' + esc(r.autor || 'Coord.') + '</em>: ' + esc(r.texto) + '</li>';
+                }).join('') +
+                d.bitacoraInc.map(function (n) {
+                  return '<li><b>' + esc(hora12(n.hora || '')) + '</b> · [' + esc(n.tipo || 'Nota') + '] ' + esc(n.texto) + '</li>';
+                }).join('') +
+              '</ul>' : '<p class="exec-det-empty">Sin reportes de progreso ni notas en bitácora todavía.</p>') +
+            '</div>';
+            var modulosHtml = '<div class="exec-mod-grid">' + d.modulos.map(function (m) {
+              return '<div class="exec-mod-pill ' + (m.ok ? 'ok' : m.pct >= 50 ? 'warn' : 'danger') + '">' +
+                '<b><i class="fa-solid ' + (m.ok ? 'fa-circle-check' : 'fa-circle-exclamation') + '"></i> ' + esc(m.nombre) + '</b>' +
+                '<span>' + esc(m.txt) + '</span></div>';
+            }).join('') + '</div>';
+            var totalAlertas = d.incongruencias.length + d.faltantes.length + d.pendientes.length + d.staff.faltantes.length;
 
             return '<article class="exec-ev-card" style="--delay:' + (idx * 65) + 'ms" data-ev-id="' + esc(ev.id) + '">' +
               '<div class="exec-ev-head">' +
@@ -1615,26 +1691,98 @@
               '</div>' +
               '<div class="exec-bars">' + barras + '</div>' +
               ultRepHtml +
-              ((d.incongruencias.length || d.faltantes.length || d.pendientes.length || d.reportes2h.length) ? (
-                '<details class="exec-details"><summary><i class="fa-solid fa-list-check"></i> Ver detalle de faltantes, incongruencias, pendientes y reportes</summary>' +
-                  '<div class="exec-det-grid">' +
-                    detList('Incongruencias detectadas', 'fa-triangle-exclamation', d.incongruencias, 'det-danger') +
-                    detList('Datos faltantes o vacíos', 'fa-circle-minus', d.faltantes, 'det-warn') +
-                    detList('Pendientes por confirmar', 'fa-clock', d.pendientes, 'det-gold') +
-                    repsListHtml +
-                  '</div>' +
-                '</details>'
-              ) : '') +
+              '<details class="exec-details">' +
+                '<summary><i class="fa-solid fa-list-check"></i> Ver detalle de este evento (' + totalAlertas + ' punto(s) por atender · ' + d.reportes2h.length + ' reporte(s) c/2h)</summary>' +
+                modulosHtml +
+                '<div class="exec-det-grid">' +
+                  detList('Incongruencias detectadas', 'fa-triangle-exclamation', d.incongruencias, 'det-danger', 'Sin incongruencias entre plano, invitados y requisición.') +
+                  detList('Datos faltantes o vacíos', 'fa-circle-minus', d.faltantes, 'det-warn', 'Todos los datos principales están completos.') +
+                  detList('Pendientes por confirmar', 'fa-clock', d.pendientes, 'det-gold', 'Sin pendientes por confirmar.') +
+                  staffBlockHtml +
+                  repsListHtml +
+                '</div>' +
+              '</details>' +
             '</article>';
+          }).join('');
+
+          // Condensado general independiente al final: estado completo de todos los faltantes por evento
+          var condensadoRows = vigentes.map(function (it) {
+            var ev = it.ev, d = it.diag;
+            var todoFalta = [];
+            d.incongruencias.forEach(function (x) { todoFalta.push({ tipo: 'Incongruencia', cls: 'danger', txt: x }); });
+            d.faltantes.forEach(function (x) { todoFalta.push({ tipo: 'Faltante', cls: 'warn', txt: x }); });
+            d.staff.faltantes.forEach(function (x) { todoFalta.push({ tipo: 'Personal', cls: 'warn', txt: x }); });
+            d.pendientes.forEach(function (x) { todoFalta.push({ tipo: 'Por confirmar', cls: 'gold', txt: x }); });
+            if (d.faltaReporte2h) todoFalta.push({ tipo: 'Reporte c/2h', cls: 'danger', txt: 'Más de 2 horas sin reporte de progreso hoy.' });
+            return '<div class="cond-evento">' +
+              '<div class="cond-ev-head">' +
+                '<div><strong>' + esc(ev.nombre) + '</strong> <span class="ev-pill pill-' + d.estado + ' urg-' + d.urgencia + '">' + esc(d.cuentaRegresiva) + '</span>' +
+                '<small>' + esc(it.fechaTxt) + (d.invitados ? ' · ' + d.invitados + ' inv.' : '') + ' · ' + d.score + '% listo' +
+                (d.staff.capNombres.length ? ' · ' + esc(d.staff.capNombres.join(', ')) : ' · Sin coordinador/capitán') + '</small></div>' +
+                '<button type="button" class="event-btn" data-open="' + esc(ev.id) + '">Abrir <i class="fa-solid fa-arrow-right"></i></button>' +
+              '</div>' +
+              '<div class="cond-mod-row">' + d.modulos.map(function (m) {
+                return '<span class="ev-chip ' + (m.ok ? 'ok' : m.pct >= 50 ? 'gold' : 'danger') + '">' + esc(m.nombre) + ': ' + esc(m.txt) + '</span>';
+              }).join('') + '</div>' +
+              (todoFalta.length
+                ? '<ul class="cond-lista">' + todoFalta.map(function (f) {
+                    return '<li><span class="cond-tag tag-' + f.cls + '">' + esc(f.tipo) + '</span> ' + esc(f.txt) + '</li>';
+                  }).join('') + '</ul>'
+                : '<p class="exec-det-ok"><i class="fa-solid fa-circle-check"></i> Este evento está 100% completo y sin faltantes ni incongruencias.</p>') +
+            '</div>';
           }).join('');
 
           dash.innerHTML =
             '<div class="exec-global-bar">' +
               '<div><strong>Avance promedio de eventos vigentes (' + vigentes.length + ')</strong>' +
-              '<span>Incluye brief, plano, invitados, requisición y personal</span></div>' +
-              '<div class="exec-global-meter"><div class="exec-bar-track lg"><div class="exec-bar-fill" style="--w:' + promAvance + '%;--c:' + (promAvance >= 80 ? '#34d399' : '#C9A96E') + '"></div></div><b>' + promAvance + '%</b></div>' +
+              '<span>Incluye brief, plano, invitados, requisición, personal y reportes c/2h</span></div>' +
+              '<div class="exec-global-right">' +
+                '<button type="button" class="event-btn" id="exec-toggle-all"><i class="fa-solid fa-expand"></i> Expandir todos</button>' +
+                '<div class="exec-global-meter"><div class="exec-bar-track lg"><div class="exec-bar-fill" style="--w:' + promAvance + '%;--c:' + (promAvance >= 80 ? '#34d399' : '#C9A96E') + '"></div></div><b>' + promAvance + '%</b></div>' +
+              '</div>' +
             '</div>' +
-            '<div class="exec-ev-list">' + cardsHtml + '</div>';
+            '<div class="exec-ev-list">' + cardsHtml + '</div>' +
+            '<section class="exec-condensado">' +
+              '<div class="exec-cond-head">' +
+                '<div><h3><i class="fa-solid fa-clipboard-list"></i> Condensado general de faltantes por evento (' + vigentes.length + ' eventos vigentes)</h3>' +
+                '<p>Resumen consolidado e independiente de todo lo que falta, incongruencias, personal y pendientes por confirmar de cada evento.</p></div>' +
+                '<button type="button" class="event-btn active" id="exec-copiar-cond"><i class="fa-solid fa-copy"></i> Copiar condensado</button>' +
+              '</div>' +
+              '<div class="cond-list-wrap">' + condensadoRows + '</div>' +
+            '</section>';
+
+          var btnToggleAll = dash.querySelector('#exec-toggle-all');
+          if (btnToggleAll) {
+            var abiertos = false;
+            btnToggleAll.onclick = function () {
+              abiertos = !abiertos;
+              Array.prototype.forEach.call(dash.querySelectorAll('.exec-details'), function (det) { det.open = abiertos; });
+              btnToggleAll.innerHTML = abiertos
+                ? '<i class="fa-solid fa-compress"></i> Contraer todos'
+                : '<i class="fa-solid fa-expand"></i> Expandir todos';
+            };
+          }
+          var btnCopiar = dash.querySelector('#exec-copiar-cond');
+          if (btnCopiar) {
+            btnCopiar.onclick = function () {
+              var texto = 'CONDENSADO DE EVENTOS VIGENTES · PRIMAVERA EVENTS GROUP\n\n' + vigentes.map(function (it) {
+                var d = it.diag;
+                var lineas = ['▪ ' + it.ev.nombre + ' (' + it.fechaTxt + ' · ' + d.cuentaRegresiva + ' · ' + d.score + '% listo)'];
+                if (d.staff.capNombres.length) lineas.push('  Responsable: ' + d.staff.capNombres.join(', '));
+                d.incongruencias.forEach(function (x) { lineas.push('  [Incongruencia] ' + x); });
+                d.faltantes.forEach(function (x) { lineas.push('  [Faltante] ' + x); });
+                d.staff.faltantes.forEach(function (x) { lineas.push('  [Personal] ' + x); });
+                d.pendientes.forEach(function (x) { lineas.push('  [Por confirmar] ' + x); });
+                if (lineas.length <= 2) lineas.push('  ✓ Completo, sin faltantes ni incongruencias.');
+                return lineas.join('\n');
+              }).join('\n\n');
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(texto).then(function () { toast('Condensado copiado para WhatsApp.', 'success'); });
+              } else {
+                prompt('Copia el condensado:', texto);
+              }
+            };
+          }
 
           Array.prototype.forEach.call(dash.querySelectorAll('[data-open]'), function (btn) {
             btn.onclick = function () {
