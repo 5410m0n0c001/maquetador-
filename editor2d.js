@@ -736,6 +736,29 @@ window.Editor2D = (function () {
       }
     }
 
+    // Indicador visual 2D de centro de mesa alto (marco dorado + medallón) en mesas de banquete
+    if (elem.mesaConfig && elem.mesaConfig.arregloFloralTipo === 'alto' &&
+        elem.type.indexOf('table_') === 0 &&
+        !/^(table_periquera|table_cake|table_gifts|table_candy|table_shots|table_buffet|table_umbrella)/.test(elem.type)) {
+      if (shape === 'circle') {
+        g.appendChild(svgEl('circle', {
+          cx: px, cy: py, r: Math.max(2, pw / 2 - 3),
+          fill: 'none', stroke: '#fbbf24', 'stroke-width': 1.8, 'pointer-events': 'none'
+        }));
+      } else {
+        g.appendChild(svgEl('rect', {
+          x: px - pw / 2 + 2.5, y: py - ph / 2 + 2.5,
+          width: Math.max(2, pw - 5), height: Math.max(2, ph - 5),
+          fill: 'none', stroke: '#fbbf24', 'stroke-width': 1.8, 'pointer-events': 'none'
+        }));
+      }
+      var dotR = Math.max(3, Math.min(mToPx(0.14), Math.min(pw, ph) * 0.14));
+      g.appendChild(svgEl('circle', {
+        cx: px + pw / 2 - dotR - 4, cy: py - ph / 2 + dotR + 4, r: dotR,
+        fill: '#f59e0b', stroke: '#fffbeb', 'stroke-width': 1, 'pointer-events': 'none'
+      }));
+    }
+
     // ── Label ─────────────────────────────────────────────
     var isSmallElem = Math.max(pw, ph) < mToPx(1.8);
     var labelFontSize = _calcLabelFontSize(state.labelScale, 1, isSmallElem);

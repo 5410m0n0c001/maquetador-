@@ -2207,8 +2207,14 @@ window.Visualizer3D = (function () {
         // Wood legs instead of metal legs for campirana/rustic table
         legMat = new THREE.MeshStandardMaterial({ color: 0x5c2c06, roughness: 0.8 });
       } else if (elem.type.indexOf('marble') > -1) {
-        // Marble white/gray
-        clothMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.15, metalness: 0.05 });
+        // Mármol piedra (montaje complementario / inventario piedra) vs mármol blanco
+        var esPiedra = (elem.inventario && /piedra/i.test(elem.inventario.mesa || '')) ||
+          (elem.mesaConfig && elem.mesaConfig.montaje === 'complementario');
+        clothMat = new THREE.MeshStandardMaterial({
+          color: esPiedra ? 0x8c857b : 0xf1f5f9,
+          roughness: esPiedra ? 0.35 : 0.15,
+          metalness: 0.05
+        });
       } else {
         // Fallback to table natural color (plastic/fiberglass)
         clothMat = new THREE.MeshStandardMaterial({ color: colorNum, roughness: 0.5 });
