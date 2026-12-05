@@ -1178,7 +1178,7 @@
     var lista = [];
     d.incongruencias.forEach(function (x) { lista.push({ tipo: 'Incongruencia', cls: 'danger', txt: x }); });
     d.staff.faltantes.forEach(function (x) { lista.push({ tipo: 'Personal', cls: 'danger', txt: x }); });
-    d.pendientes.forEach(function (x) { lista.push({ tipo: 'Requisición / Por confirmar', cls: 'gold', txt: x }); });
+    d.pendientes.forEach(function (x) { lista.push({ tipo: 'Vale de salida / Por confirmar', cls: 'gold', txt: x }); });
     d.faltantes.forEach(function (x) { lista.push({ tipo: 'Faltante', cls: 'warn', txt: x }); });
     if (d.faltaReporte2h) lista.push({ tipo: 'Reporte c/2h', cls: 'danger', txt: 'Han pasado más de 2 horas sin enviar reporte de progreso de hoy.' });
 
@@ -1376,7 +1376,7 @@
       }
       if (reqDesfasadasDet.length > 0) {
         reqDesfasadasDet.forEach(function (txt) {
-          incongruencias.push('Requisición vs plano — ' + txt);
+          incongruencias.push('Faltante (vale de salida vs plano) — ' + txt);
         });
       }
     }
@@ -1426,8 +1426,8 @@
       (d.pendientesAnfitrion || []).forEach(function (p) { addP('Anfitrión: ' + p); });
       ((d.vale && d.vale.pendientes) || []).forEach(addP);
       ((d.vale && d.vale.items) || []).forEach(function (vi) {
-        if (vi.cant === '' || vi.cant == null) addP('Cantidad por confirmar en requisición: ' + vi.nombre);
-        if (vi.opciones && vi.opciones.length) addP('Elegir modelo en requisición: ' + vi.nombre + ' (' + (vi.cant || '?') + ' pz)');
+        if (vi.cant === '' || vi.cant == null) addP('Cantidad por confirmar en el vale de salida: ' + vi.nombre);
+        if (vi.opciones && vi.opciones.length) addP('Elegir modelo en el vale de salida: ' + vi.nombre + ' (' + (vi.cant || '?') + ' pz)');
       });
       if (/por confirmar|por definir/i.test(b.observaciones || '')) {
         addP('Observaciones del brief mencionan puntos "por confirmar / por definir".');

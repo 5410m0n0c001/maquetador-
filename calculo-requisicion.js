@@ -431,7 +431,7 @@
     // Lugares contra invitados
     if (invitados && L.total !== invitados) {
       pendientes.unshift('El plano tiene ' + L.total + ' lugares (mesas + principal) y son ' + invitados + ' invitados: usa "Cuadrar sillas con invitados" para ajustar las mesas en el plano. ' +
-        'Las cantidades por lugar de esta requisición salen del plano.');
+        'El plano refleja lo que debe haber: de ahí salen las cantidades por lugar.');
     }
     var conLista = L.banquete.some(function (e) { return e.mesaConfig && e.mesaConfig.invitados && e.mesaConfig.invitados.length; });
     if (invitados && !conLista) pendientes.push('Falta definir cuántas sillas va en cada mesa: depende de la lista de invitados.');

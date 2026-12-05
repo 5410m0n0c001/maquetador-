@@ -193,23 +193,27 @@
     });
     return els.length;
   }
-  // Lo que no cuadra entre plano, requisición y minuto (para la ventana y la ficha)
+  // Sobrantes y faltantes entre el vale de salida y el plano, y lo que no cuadra con el minuto (ventana y ficha)
   function diferencias() {
     var ev = evento(), app = window.App;
     if (!ev || !window.PEGCalculo || !app || !app.getState) return [];
     var els = app.getState().elements;
     var out = window.PEGCalculo.diferencias(ev, els);
-    // Cantidades que alguien cambió en la requisición y ya no son las del plano
+    // Vale de salida (lo que se surte) contra el plano (lo que debe haber): faltantes y sobrantes.
+    // La requisición es solo un sugerido; ya no se compara contra ella.
     var v = ev.data.vale;
-    if (v && v.items && v.items.length && _inventario) {
-      var calc = calculoItems(ev).items;
+    if (v && v.items && v.items.length) {
+      var calc = _inventario ? calculoItems(ev).items : window.PEGCalculo.calcular(ev).items;
+      var faltan = [], sobran = [];
       v.items.forEach(function (i) {
-        if (!i.id || i.origen === 'calculo' || i.cant === '' || i.cant == null) return;
-        var c = calc.find(function (x) { return x.id === i.id; });
-        if (c && c.cant !== '' && parseInt(c.cant, 10) !== parseInt(i.cant, 10)) {
-          out.push({ texto: i.nombre + ': la requisición dice ' + i.cant + ' y el plano da ' + c.cant + '. Corrige el plano (mesas, sillas o montaje) o confirma la cantidad.' });
-        }
+        if (i.cant === '' || i.cant == null) return;
+        var c = calc.find(function (x) { return (i.id && x.id === i.id) || norm(x.nombre) === norm(i.nombre); });
+        if (!c || c.cant === '' || c.cant == null) return;
+        var enVale = parseInt(i.cant, 10) || 0, enPlano = parseInt(c.cant, 10) || 0;
+        if (enPlano > enVale) faltan.push({ texto: 'Faltante · ' + i.nombre + ': el vale de salida trae ' + enVale + ' y el plano ocupa ' + enPlano + ' (faltan ' + (enPlano - enVale) + ').' });
+        else if (enVale > enPlano) sobran.push({ texto: 'Sobrante · ' + i.nombre + ': el vale de salida trae ' + enVale + ' y el plano ocupa ' + enPlano + ' (sobran ' + (enVale - enPlano) + ').' });
       });
+      out = out.concat(faltan, sobran);
     }
     return out;
   }
@@ -420,7 +424,7 @@
       '</section>' +
       (function () {
         var dif = diferencias();
-        return dif.length ? '<div class="vale-pendientes vale-diferencias"><b><i class="fa-solid fa-scale-unbalanced"></i> No cuadra entre plano, requisición y minuto</b><ul>' +
+        return dif.length ? '<div class="vale-pendientes vale-diferencias"><b><i class="fa-solid fa-scale-unbalanced"></i> Sobrantes y faltantes: vale de salida contra plano (y minuto a minuto)</b><ul>' +
           dif.map(function (x, k) {
             return '<li>' + esc(x.texto) + (editar && x.agregar ? ' <button type="button" class="event-btn vale-agregar-plano" data-tipo="' + esc(x.agregar) + '">Agregar al plano</button>' : '') + '</li>';
           }).join('') + '</ul></div>' : '';

@@ -2951,10 +2951,10 @@
     }
 
 
-    // Lo que no cuadra entre plano, requisición y minuto
+    // Sobrantes y faltantes: vale de salida contra plano (y minuto a minuto)
     var difs = window.PEGVale && window.PEGVale.diferencias ? window.PEGVale.diferencias() : [];
     if (difs.length) {
-      html += '<section class="section"><div class="pendientes revision"><b>No cuadra entre plano, requisición y minuto</b><ul>' +
+      html += '<section class="section"><div class="pendientes revision"><b>Sobrantes y faltantes: vale de salida contra plano (y minuto a minuto)</b><ul>' +
         difs.map(function (x) { return '<li>' + esc(x.texto) + '</li>'; }).join('') + '</ul></div></section>';
     }
 
