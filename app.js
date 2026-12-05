@@ -2458,17 +2458,17 @@
       '<div class="venue-picker" style="max-width:640px">' +
         '<div class="venue-picker-head"><h2><i class="fa-solid fa-file-pdf" style="color:var(--peg-pink)"></i> Imprimir Ficha Técnica</h2>' +
           '<button type="button" class="venue-picker-close" title="Cerrar"><i class="fa-solid fa-xmark"></i></button></div>' +
-        '<p>Elige qué formato de requisición incluir al final de la ficha técnica:</p>' +
+        '<p>Elige qué incluir al final de la ficha técnica:</p>' +
         '<div class="venue-grid">' +
           '<button type="button" class="venue-card" data-ficha-modo="vale">' +
             '<i class="fa-solid fa-clipboard-check"></i>' +
             '<strong>Ficha técnica + Vale de salida</strong>' +
-            '<span>Genera e incluye el <b>Vale de salida y regreso</b> únicamente con lo indicado en la requisición, columnas de conteo (bodega, chofer, coordinador) y firmas.</span>' +
+            '<span>Genera e incluye el <b>Vale de salida y regreso</b> únicamente con lo que se surte (vale de salida), columnas de conteo (bodega, chofer, coordinador) y firmas.</span>' +
           '</button>' +
           '<button type="button" class="venue-card" data-ficha-modo="inventario">' +
             '<i class="fa-solid fa-boxes-stacked"></i>' +
             '<strong>Ficha técnica + Inventario completo</strong>' +
-            '<span>Incluye la <b>Requisición con todo el inventario completo</b> de bodega prellenado y casillas para palomear y ajustar a mano.</span>' +
+            '<span>Incluye <b>todo el inventario</b> de bodega prellenado y casillas para palomear y ajustar a mano.</span>' +
           '</button>' +
         '</div>' +
       '</div>';
@@ -2887,6 +2887,11 @@
         if (f.k === 'tipo_evento' && v === 'Otro' && b.tipo_evento_otro) return b.tipo_evento_otro;
         if (f.k === 'tipo_evento_otro') return ''; // ya se muestra como tipo de evento
         if (f.type === 'date') return fmtDate(v);
+        // Fotografía y video: si hay proveedor, se dice quién la da (aunque no venga en el paquete de PEG)
+        if (f.k === 'foto_incluye') {
+          var pf = (data.proveedores || []).find(function (p) { return /fotograf|video/i.test((p.servicio || '') + ' ' + (p.servicioOtro || '')); });
+          if (pf && pf.nombre) return 'Sí · ' + pf.nombre + (pf.contrata && !/^peg$/i.test(pf.contrata) ? ' (lo contrata: ' + pf.contrata + ')' : '');
+        }
         return PE && PE.formatValue ? PE.formatValue(f, v) : (Array.isArray(v) ? v.join(' · ') : (v || ''));
       };
       var rows = s.fields.filter(function (f) {
@@ -3083,7 +3088,8 @@
       var c = t.mesaConfig || {};
       if (/^(table_periquera|lounge_set)/.test(t.type) || /^(table_gifts|table_candy|table_cake|table_shots|table_buffet)$/.test(t.type)) {
         // Cóctel y mesas de apoyo: solo cuántas piezas y lugares (su montaje de mesa no aplica)
-        var nombre = /^(table_gifts|table_candy|table_cake|table_shots|table_buffet)$/.test(t.type) && t.name ? t.name : (typeLabels[t.type] || t.name || t.type);
+        // Con su nombre del plano (p. ej. "Periquera rectangular con sombrilla", "Mesa de recepción"), que es lo que se monta según el vale
+        var nombre = t.name || typeLabels[t.type] || t.type;
         var a = coctelYApoyo.find(function (x) { return x.nombre === nombre; });
         if (!a) coctelYApoyo.push(a = { nombre: nombre, n: 0, lugares: 0, coctel: /^(table_periquera|lounge_set)/.test(t.type) });
         a.n++; a.lugares += parseInt(t.chairs, 10) || 0;
@@ -3225,7 +3231,7 @@
         });
       var reqBody = reqDoc.split('<body>')[1].split('</body>')[0].replace(/<div class="toolbar">[\s\S]*?<\/div>/, '');
       var notaReq = modoReq === 'vale'
-        ? (req.calculada ? '<b>Vale de salida sugerido</b> generado desde la requisición calculada del evento. ' : '<b>Vale de salida</b> generado únicamente con los artículos indicados en la requisición del evento. ') +
+        ? (req.calculada ? '<b>Vale de salida sugerido</b> desde el plano (todavía no se surte). ' : '<b>Vale de salida</b>: lo que se surte para el evento. ') +
           'Bodega, chofer y coordinador cuentan y firman en cada columna.'
         : (req.calculada ? '<b>Sugerido</b> calculado desde el plano, el menú y las amenidades. ' : '') +
           'Planner, capitán y coordinador revisan las cantidades, eligen modelo y color donde se indica y completan lo que falte.';

@@ -1195,7 +1195,7 @@
     var avisoBodega = esCap ? (
       '<div class="cap-bodega-aviso">' +
         '<h4><i class="fa-solid fa-boxes-packing"></i> Recordatorio operativo · Revisión 1 día antes del evento</h4>' +
-        '<p>Revisa y resuelve todos los <strong>faltantes, incongruencias y artículos por confirmar</strong> de tu <strong>requisición (mobiliario, insumos y suministros)</strong> <strong>al menos un día antes del evento</strong> para que <strong>bodega</strong> pueda confirmar y surtir completo.</p>' +
+        '<p>Revisa y resuelve todos los <strong>faltantes, incongruencias y artículos por confirmar</strong> de tu <strong>vale de salida (mobiliario, insumos y suministros)</strong> <strong>al menos un día antes del evento</strong> para que <strong>bodega</strong> pueda confirmar y surtir completo.</p>' +
         '<p><strong>Al recibir tu surtido de bodega:</strong> cuenta, inventaría y revisa el estado de todo el mobiliario y suministros al llegar, para evitar faltantes, sobrantes o piezas en mal estado, y <strong>documenta cualquier novedad</strong> en <em>Coordinación</em>.</p>' +
       '</div>'
     ) : '';
@@ -1209,7 +1209,7 @@
       modHtml +
       itemsHtml +
       '<div class="cap-cond-actions">' +
-        '<button type="button" class="event-btn active" data-w="vale"><i class="fa-solid fa-clipboard-check"></i> Revisar Requisición</button>' +
+        '<button type="button" class="event-btn active" data-w="vale"><i class="fa-solid fa-clipboard-check"></i> Revisar vale de salida</button>' +
         '<button type="button" class="event-btn" data-w="staff"><i class="fa-solid fa-user-tie"></i> Revisar Staff y mesas</button>' +
         '<button type="button" class="event-btn" data-w="coord"><i class="fa-solid fa-satellite-dish"></i> Documentar / Reporte c/2h</button>' +
       '</div>' +
@@ -1242,7 +1242,7 @@
           (_isPlanner && !esBodega() ? '<button class="venue-card" data-w="invitados"><i class="fa-solid fa-users"></i><strong>Invitados por mesa</strong><span>Agrega, edita o mueve invitados entre mesas del plano.</span></button>' : '') +
           (_isPlanner && !esBodega() ? '<button class="venue-card" data-w="staff"><i class="fa-solid fa-user-tie"></i><strong>Staff y mesas</strong><span>Registra capitán y meseros, asigna mesas y radios.</span></button>' : '') +
           (_isPlanner && !esBodega() ? '<button class="venue-card" data-w="coord"><i class="fa-solid fa-satellite-dish"></i><strong>Coordinación · Reporte c/2h</strong><span>' + (reps.length ? reps.length + ' reporte(s) registrado(s) · ' : 'Sin reportes aún · ') + 'Avance cada 2 h, equipo, gastos y bitácora.</span></button>' : '') +
-          (_isPlanner && !esBodega() ? '<button class="venue-card" data-w="vale"><i class="fa-solid fa-clipboard-check"></i><strong>Requisición</strong><span>Lista de material y vale de salida.</span></button>' : '') +
+          (_isPlanner && !esBodega() ? '<button class="venue-card" data-w="vale"><i class="fa-solid fa-clipboard-check"></i><strong>Vale de salida</strong><span>Lo que se surte, contra el plano: sobrantes y faltantes.</span></button>' : '') +
           (esFull ? '<button class="venue-card" data-w="bodega"><i class="fa-solid fa-warehouse"></i><strong>Maquetar bodega</strong><span>Repisas, islas de mesas, pisos y vehículos, sin brief.</span></button>' : '') +
           (_isPlanner ? '' : '<button class="venue-card" data-w="editar"><i class="fa-solid fa-unlock"></i><strong>Editar (planner o capitán)</strong><span>Pide la contraseña de planner o de capitán.</span></button>') +
           '<button class="venue-card venue-card-empty" data-w="inicio"><i class="fa-solid fa-arrow-left-long"></i><strong>Abrir otro evento</strong><span>Volver al inicio para elegir otro proyecto.</span></button>' +
@@ -1401,7 +1401,7 @@
       var hayListaInv = (L.banquete || []).some(function (m) { return m.mesaConfig && Array.isArray(m.mesaConfig.invitados) && m.mesaConfig.invitados.length > 0; });
       if (inv > 0 && !hayListaInv) faltantes.push('Falta lista de invitados asignada por mesa (0/' + inv + ' asignados)');
       else if (inv > 0 && mesasVacias > 0) faltantes.push('Lista de invitados incompleta: ' + mesasVacias + ' mesa(s) aún sin invitados asignados');
-      if (!d.vale || !Array.isArray(d.vale.items) || !d.vale.items.length) faltantes.push('Requisición sin generar');
+      if (!d.vale || !Array.isArray(d.vale.items) || !d.vale.items.length) faltantes.push('Vale de salida sin generar');
       if (!b.hora_montaje) faltantes.push('Sin horario de montaje en logística');
       (d.proveedores || []).forEach(function (p) {
         var srv = p.servicio && p.servicio !== 'Otro' ? p.servicio : (p.nombre || 'Proveedor');
@@ -1551,7 +1551,7 @@
     }, 0);
     var invPct = !inv ? 0 : Math.min(100, Math.round(invAsignadosTotal / inv * 100));
     var reqPct = !(d.vale && d.vale.items && d.vale.items.length) ? 0
-      : Math.max(25, 100 - Math.min(60, pendientes.length * 3) - (incongruencias.some(function (x) { return /requisici/i.test(x); }) ? 25 : 0));
+      : Math.max(25, 100 - Math.min(60, pendientes.length * 3) - (incongruencias.some(function (x) { return /vale de salida/i.test(x); }) ? 25 : 0));
     var pctCap = capitanes.length > 0 ? 25 : 0;
     var pctMes = sugeridosMeseros ? Math.min(1, meseros.length / sugeridosMeseros) * 30 : (meseros.length ? 30 : 0);
     var pctMesasAsig = mesasNumeradas.length ? ((mesasNumeradas.length - mesasSinMesero) / mesasNumeradas.length) * 30 : 30;
@@ -1564,7 +1564,7 @@
       { nombre: 'Brief', pct: briefPct, ok: briefPct === 100, txt: briefPct === 100 ? 'Completo' : briefPct + '% (' + briefCampos.filter(function (x) { return !x; }).length + ' faltante(s))' },
       { nombre: 'Plano', pct: planoPct, ok: planoPct === 100, txt: !totalMesas ? 'Sin mesas' : (totalMesas + ' mesas · ' + totalLugares + '/' + (inv || '?') + ' lugares') },
       { nombre: 'Invitados', pct: invPct, ok: inv > 0 && invAsignadosTotal === inv && !mesasDescuadradasDet.length, txt: inv ? (invAsignadosTotal + '/' + inv + ' asignados') : 'Sin definir' },
-      { nombre: 'Requisición', pct: reqPct, ok: reqPct >= 90 && !reqPorConfirmar && !(reqDesfasadasDet && reqDesfasadasDet.length), txt: !(d.vale && d.vale.items && d.vale.items.length) ? 'Sin generar' : (d.vale.items.length + ' arts. · ' + reqPorConfirmar + ' por confirmar') },
+      { nombre: 'Vale de salida', pct: reqPct, ok: reqPct >= 90 && !reqPorConfirmar && !(reqDesfasadasDet && reqDesfasadasDet.length), txt: !(d.vale && d.vale.items && d.vale.items.length) ? 'Sin generar' : (d.vale.items.length + ' arts. · ' + reqPorConfirmar + ' por confirmar') },
       { nombre: 'Personal', pct: staffPct, ok: staffCompleto && !mesasSinMesero, txt: staffTexto },
       { nombre: 'Reportes c/2h', pct: reportes2h.length ? 100 : 0, ok: reportes2h.length > 0 && !tieneNovedad && !faltaReporte2h, txt: reportes2h.length ? (reportes2h.length + ' reporte(s)' + (tieneNovedad ? ' · con novedad' : '')) : (esDiaEvento ? 'Sin reporte hoy' : 'Sin reportes aún') }
     ];
@@ -1811,7 +1811,7 @@
               ['Brief', d.ejes.brief],
               ['Plano', d.ejes.plano],
               ['Invitados', d.ejes.invitados],
-              ['Requisición', d.ejes.req],
+              ['Vale de salida', d.ejes.req],
               ['Personal', d.ejes.staff]
             ].map(function (b) {
               var c = b[1] >= 80 ? '#34d399' : b[1] >= 50 ? '#C9A96E' : '#F65C7A';
@@ -1901,7 +1901,7 @@
                 '<summary><i class="fa-solid fa-list-check"></i> Ver detalle de este evento (' + totalAlertas + ' punto(s) por atender · ' + d.reportes2h.length + ' reporte(s) c/2h)</summary>' +
                 modulosHtml +
                 '<div class="exec-det-grid">' +
-                  detList('Incongruencias detectadas', 'fa-triangle-exclamation', d.incongruencias, 'det-danger', 'Sin incongruencias entre plano, invitados y requisición.') +
+                  detList('Incongruencias detectadas', 'fa-triangle-exclamation', d.incongruencias, 'det-danger', 'Sin faltantes entre plano, invitados y vale de salida.') +
                   detList('Datos faltantes o vacíos', 'fa-circle-minus', d.faltantes, 'det-warn', 'Todos los datos principales están completos.') +
                   detList('Pendientes por confirmar', 'fa-clock', d.pendientes, 'det-gold', 'Sin pendientes por confirmar.') +
                   staffBlockHtml +
@@ -1941,7 +1941,7 @@
           dash.innerHTML =
             '<div class="exec-global-bar">' +
               '<div><strong>Avance promedio de eventos vigentes (' + vigentes.length + ')</strong>' +
-              '<span>Incluye brief, plano, invitados, requisición, personal y reportes c/2h</span></div>' +
+              '<span>Incluye brief, plano, invitados, vale de salida, personal y reportes c/2h</span></div>' +
               '<div class="exec-global-right">' +
                 '<button type="button" class="event-btn" id="exec-toggle-all"><i class="fa-solid fa-expand"></i> Expandir todos</button>' +
                 '<div class="exec-global-meter"><div class="exec-bar-track lg"><div class="exec-bar-fill" style="--w:' + promAvance + '%;--c:' + (promAvance >= 80 ? '#34d399' : '#C9A96E') + '"></div></div><b>' + promAvance + '%</b></div>' +

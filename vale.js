@@ -410,7 +410,7 @@
     }).join('');
 
     _modal.querySelector('.vale-modal').innerHTML =
-      '<div class="venue-picker-head"><h2>Requisición de material · ' + esc(evento().nombre) + '</h2>' +
+      '<div class="venue-picker-head"><h2>Vale de salida · ' + esc(evento().nombre) + '</h2>' +
         '<button class="venue-picker-close" title="Cerrar"><i class="fa-solid fa-xmark"></i></button></div>' +
       '<p class="vale-sub">' + v.items.length + ' artículos · ' + total + ' piezas · ' + servs.length + ' servicios' + (invitados() ? ' · ' + invitados() + ' invitados' : '') +
         (evento().data.brief && evento().data.brief.planner ? ' · Planner: ' + esc(evento().data.brief.planner) : '') +
@@ -448,8 +448,9 @@
       '</section>' +
       '<div class="vale-acciones">' +
         (editar && cuadre() ? '<button type="button" class="event-btn" id="vale-cuadrar" title="Quita o agrega sillas en las mesas del plano (empezando por la mesa 1, de 8 a 12 por mesa) para que los lugares sean exactamente los invitados"><i class="fa-solid fa-chair"></i> Cuadrar sillas con invitados (' + cuadre() + ')</button>' : '') +
-        (editar ? '<button type="button" class="event-btn" id="vale-calcular" title="Calcula loza, cubiertos, cristalería, mantelería, sillas, mesas y arreglos desde el plano, el menú y las amenidades"><i class="fa-solid fa-calculator"></i> Calcular desde el evento</button>' : '') +
-        (editar ? '<button type="button" class="event-btn" id="vale-inventario"><i class="fa-solid fa-list-check"></i> Imprimir requisición para llenar a mano</button>' +
+        // Con el vale ya surtido no se vuelve a sugerir: se compara contra el plano (sobrantes y faltantes)
+        (editar && !v.items.length ? '<button type="button" class="event-btn" id="vale-calcular" title="Sugiere loza, cubiertos, cristalería, mantelería, sillas, mesas y arreglos desde el plano, el menú y las amenidades"><i class="fa-solid fa-calculator"></i> Sugerir desde el plano</button>' : '') +
+        (editar ? '<button type="button" class="event-btn" id="vale-inventario"><i class="fa-solid fa-list-check"></i> Imprimir inventario para llenar a mano</button>' +
           '<button type="button" class="event-btn" id="vale-libre"><i class="fa-solid fa-pen"></i> Artículo que no está en inventario</button>' : '') +
         '<button type="button" class="event-btn active" id="vale-imprimir"><i class="fa-solid fa-dolly"></i> Generar vale de salida</button>' +
         (editar ? '<button type="button" class="event-btn btn-guardar" data-guardar="1" title="Guarda los cambios en la base de datos"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>' : '') +
@@ -459,7 +460,7 @@
           '<div class="vale-inv-lista">' + inventarioHtml + '</div></div>' : '') +
         '<div class="vale-lista">' + (v.items.length
           ? '<table><thead><tr><th>Cant.</th><th>Artículo</th><th>Nota</th>' + (editar ? '<th>Surte</th><th></th>' : '') + '</tr></thead><tbody>' + lista + '</tbody></table>'
-          : '<p class="vale-vacio">' + (editar ? 'Palomea en el inventario lo que vas a necesitar.' : 'Este evento todavía no tiene requisición de material.') + '</p>') +
+          : '<p class="vale-vacio">' + (editar ? 'Palomea en el inventario lo que vas a necesitar.' : 'Este evento todavía no tiene vale de salida.') + '</p>') +
         '</div>' +
       '</div>';
 
@@ -508,7 +509,7 @@
     };
     m.querySelector('#vale-calcular').onclick = function () {
       var r = calcularDesdeEvento();
-      toast('Requisición calculada: ' + r.items.length + ' artículos' + (r.pendientes.length ? ' · ' + r.pendientes.length + ' cosas por definir' : ''), 'success');
+      toast('Sugerido calculado: ' + r.items.length + ' artículos' + (r.pendientes.length ? ' · ' + r.pendientes.length + ' cosas por definir' : ''), 'success');
       pintar();
     };
     m.querySelector('#vale-libre').onclick = function () {
@@ -640,7 +641,7 @@
     var v = soloHtml === true ? { items: datosFicha().items } : vale();
     var servs = servicios();
     if (soloHtml !== true) {
-      if (!v.items.length && !servs.length) { toast('La requisición está vacía: palomea primero lo que se va a ocupar.', 'warning'); return; }
+      if (!v.items.length && !servs.length) { toast('El vale de salida está vacío: palomea primero lo que se va a ocupar.', 'warning'); return; }
       var sinSurte = servs.filter(function (s) { return s.surte == null; }).length;
       if (sinSurte && !confirm(sinSurte + ' servicios no tienen quién los surte. ¿Imprimir así?')) return;
       var sinCant = v.items.filter(function (i) { return i.cant === '' || i.cant == null; }).length;
@@ -707,7 +708,7 @@
         '<div><b>Chofer que traslada</b>' + esc(resp.chofer || '__________________') + '</div>' +
         '<div><b>Quién lo recibe en locación</b>' + esc(resp.recibeLocacion || '__________________') + '</div>' +
         '<div><b>Quién entrega de vuelta a bodega (con el chofer)</b>' + esc(resp.entregaVuelta || '__________________') + '</div></section>' +
-      '<div class="inst"><b>Cómo se usa:</b> la columna Solicitado viene de la requisición de material. Cada persona cuenta en su columna y anota la cantidad que recibe. Si su número no coincide con el de la columna anterior, lo anota en Observaciones antes de firmar. ' +
+      '<div class="inst"><b>Cómo se usa:</b> la columna Solicitado viene del vale de salida. Cada persona cuenta en su columna y anota la cantidad que recibe. Si su número no coincide con el de la columna anterior, lo anota en Observaciones antes de firmar. ' +
         'Al regresar a bodega se marca la condición: <b>B</b> bien · <b>D</b> dañado · <b>F</b> faltante.</div>' +
       '<table><thead><tr><th>#</th><th>Solicitado</th><th class="izq">Artículo</th>' +
         PASOS.map(function (p) { return '<th>' + p.n + '. ' + p.titulo + '<small>' + p.quien + '</small></th>'; }).join('') +
@@ -798,7 +799,7 @@
     }).join('');
     for (var o = 0; o < 6; o++) filasOtros += '<tr><td class="caja-td"><span class="caja"></span></td><td></td><td></td><td class="centro">' + cajasSurte(null) + '</td><td></td></tr>';
 
-    var html = '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Requisición de material · ' + esc(ev ? ev.nombre : '') + '</title>' +
+    var html = '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Inventario para llenar a mano · ' + esc(ev ? ev.nombre : '') + '</title>' +
       '<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">' +
       '<style>:root{--pink:#F65C7A;--gold:#C9A96E;--ink:#1F1F1F;--gray:#6D6D6D;--line:#E2D9D0;--soft:#F8F6F4}' +
       '*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
@@ -828,9 +829,9 @@
       '.firma b{display:block;color:var(--pink);font-size:10px}.firma span{display:block;color:var(--gray);font-size:8.5px;margin-bottom:8px}.firma i{display:block;border-top:1px solid var(--ink);margin-top:18px;padding-top:2px;font-style:normal;color:var(--gray);font-size:8px}' +
       '.footer{margin-top:12px;padding-top:6px;border-top:1px solid var(--gold);font-size:8px;color:var(--gray);text-align:center}' +
       '@media print{.toolbar{display:none}body{margin:0;max-width:none}@page{size:letter;margin:1cm}thead{display:table-header-group}}</style></head><body>' +
-      '<div class="toolbar"><span>Vista previa · Requisición de material</span><button onclick="window.print()">Imprimir / Guardar PDF</button></div>' +
+      '<div class="toolbar"><span>Vista previa · Inventario para llenar a mano</span><button onclick="window.print()">Imprimir / Guardar PDF</button></div>' +
       '<header class="head"><img src="' + esc(logo) + '" alt="Primavera Events Group"><div><div class="marca">Primavera Events Group®</div><div class="sub">Inventario de mobiliario, equipo y servicios</div></div>' +
-        '<div class="titulo"><h1>Requisición de material</h1><div>' + (_inventario || []).length + ' artículos de bodega · ' + servs.length + ' servicios</div></div></header>' +
+        '<div class="titulo"><h1>Inventario para llenar a mano</h1><div>' + (_inventario || []).length + ' artículos de bodega · ' + servs.length + ' servicios</div></div></header>' +
       '<section class="datos">' +
         '<div><b>Evento</b>' + esc(ev ? ev.nombre : '') + '</div><div><b>Fecha del evento</b>' + esc(fecha) + '</div>' +
         '<div><b>Locación</b>' + esc(lugar) + '</div><div><b>Personas</b>' + esc(b.invitados || '') + '</div>' +
