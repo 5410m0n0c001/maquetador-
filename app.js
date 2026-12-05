@@ -2164,7 +2164,8 @@
 
   function _loadLayoutData(data) {
     if (!data) return;
-    if (data.elements) AppState.elements = data.elements;
+    // Un elemento vacío (null) en el plano guardado no debe impedir que la app abra
+    if (data.elements) AppState.elements = data.elements.filter(function (e) { return e && typeof e === 'object'; });
     if (data.terrain) AppState.terrain = data.terrain;
     if (data.layers) Object.assign(AppState.layers, data.layers);
     AppState.mode = data.mode || (AppState.elements.some(function (e) { return e.type.indexOf('wh_') === 0; }) ? 'bodega' : 'evento');
