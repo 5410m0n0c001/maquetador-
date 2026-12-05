@@ -17,10 +17,12 @@
     'Iluminación y eléctrico', 'Utilería', 'Limpieza', 'Equipo del staff', 'Otros'];
   var PASOS = [
     { n: 1, titulo: 'Surtido', quien: 'Quién lo surte (Bodega)', k: 'surte' },
-    { n: 2, titulo: 'Carga / traslado', quien: 'Chofer', k: 'chofer' },
-    { n: 3, titulo: 'Recepción', quien: 'Quién recibe en locación', k: 'recibeLocacion' },
-    { n: 4, titulo: 'Entrega de vuelta', quien: 'El chofer regresa solo o con quién', k: 'entregaVuelta' },
-    { n: 5, titulo: 'Regreso', quien: 'Recibe en bodega', k: 'recibeBodega' }
+    // Quien surte reúne lo del vale; quien carga lo sube a la camioneta con el chofer y se asegura de que todo lo surtido vaya
+    { n: 2, titulo: 'Carga', quien: 'Quién carga la camioneta (con el chofer)', k: 'carga' },
+    { n: 3, titulo: 'Traslado', quien: 'Chofer', k: 'chofer' },
+    { n: 4, titulo: 'Recepción', quien: 'Quién recibe en locación', k: 'recibeLocacion' },
+    { n: 5, titulo: 'Entrega de vuelta', quien: 'El chofer regresa solo o con quién', k: 'entregaVuelta' },
+    { n: 6, titulo: 'Regreso', quien: 'Recibe en bodega', k: 'recibeBodega' }
   ];
 
   // Responsables de custodia del vale de salida (se prellenan desde Staff si no se capturan aparte)
@@ -37,6 +39,7 @@
     var choferSt = porRol(/chofer/);
     return {
       surte: r.surte != null ? r.surte : bodegaSt,
+      carga: r.carga != null ? r.carga : '',
       chofer: r.chofer != null ? r.chofer : choferSt,
       recibeLocacion: r.recibeLocacion != null ? r.recibeLocacion : coordCap,
       // El chofer entrega de vuelta; aquí solo se anota si regresa solo o con quién (no se prellena)
@@ -441,6 +444,7 @@
           var disR = editar ? '' : ' disabled';
           return '<div class="vale-resp-grid">' +
             '<label class="vale-campo"><span>Quién lo surte (Bodega)</span><input class="form-input" data-vresp="surte" placeholder="Nombre en bodega" value="' + esc(r.surte) + '"' + disR + '></label>' +
+            '<label class="vale-campo"><span>Quién carga la camioneta (con el chofer)</span><input class="form-input" data-vresp="carga" placeholder="Nombre de quien carga" value="' + esc(r.carga) + '"' + disR + '></label>' +
             '<label class="vale-campo"><span>Chofer que traslada</span><input class="form-input" data-vresp="chofer" placeholder="Nombre del chofer" value="' + esc(r.chofer) + '"' + disR + '></label>' +
             '<label class="vale-campo"><span>Quién lo recibe en locación</span><input class="form-input" data-vresp="recibeLocacion" placeholder="Coordinador / Capitán" value="' + esc(r.recibeLocacion) + '"' + disR + '></label>' +
             '<label class="vale-campo"><span>El chofer regresa a bodega: ¿solo o con quién?</span><input class="form-input" data-vresp="entregaVuelta" placeholder="Solo / con …" value="' + esc(r.entregaVuelta) + '"' + disR + '></label>' +
@@ -508,7 +512,8 @@
       toast('Sillas cuadradas con ' + inv + ' invitados. Falta definir quién va en cada mesa (lista de invitados).', 'success');
       pintar();
     };
-    m.querySelector('#vale-calcular').onclick = function () {
+    // El botón solo existe con el vale vacío
+    if (m.querySelector('#vale-calcular')) m.querySelector('#vale-calcular').onclick = function () {
       var r = calcularDesdeEvento();
       toast('Sugerido calculado: ' + r.items.length + ' artículos' + (r.pendientes.length ? ' · ' + r.pendientes.length + ' cosas por definir' : ''), 'success');
       pintar();
@@ -699,7 +704,7 @@
       'tr.grupo td{background:#FAF2ED;font-weight:600;color:var(--pink);padding:4px 5px}td.num{color:var(--gray);width:22px}td.cant{font-weight:600;width:40px;text-align:center}' +
       'td.caja{width:62px;border-left:1px solid var(--line)}.nota{color:var(--gray)}' +
       'h2.externos{font-size:13px;color:var(--pink);margin:14px 0 6px}table.ext td{font-size:9.5px}td.centro{text-align:center}' +
-      '.firmas{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:12px;break-inside:avoid}.firma{border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-height:92px}' +
+      '.firmas{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:12px;break-inside:avoid}.firma{border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-height:92px}' +
       '.firma b{display:block;color:var(--pink);font-size:10px}.firma span{display:block;color:var(--gray);font-size:8.5px;margin-bottom:12px}.firma i{display:block;border-top:1px solid var(--ink);margin-top:14px;padding-top:2px;font-style:normal;color:var(--gray);font-size:8px}' +
       // Observaciones: espacio amplio con renglones para escribir a mano
       '.obs{border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-height:230px;margin-top:8px;break-inside:avoid;background:repeating-linear-gradient(to bottom,transparent 0,transparent 27px,#d4d4d8 27px,#d4d4d8 28px);background-position:0 26px}.obs b{color:var(--gray);background:#fff;padding-right:6px}' +
@@ -712,6 +717,7 @@
       '<section class="datos"><div><b>Evento</b>' + esc(ev.nombre) + '</div><div><b>Fecha</b>' + esc(fecha || '______________') + '</div>' +
         '<div><b>Personas</b>' + esc(b.invitados || '____') + '</div><div><b>Locación</b>' + esc(lugar || '______________') + '</div>' +
         '<div><b>Quién lo surte (Bodega)</b>' + esc(resp.surte || '__________________') + '</div>' +
+        '<div><b>Quién carga la camioneta (con el chofer)</b>' + esc(resp.carga || '__________________') + '</div>' +
         '<div><b>Chofer que traslada</b>' + esc(resp.chofer || '__________________') + '</div>' +
         '<div><b>Quién lo recibe en locación</b>' + esc(resp.recibeLocacion || '__________________') + '</div>' +
         '<div><b>El chofer regresa a bodega: ¿solo o con quién?</b>' + esc(resp.entregaVuelta || '__________________') + '</div></section>' +
