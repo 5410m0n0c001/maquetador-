@@ -675,6 +675,11 @@
           (i.nota ? ' <span class="nota">· ' + esc(i.nota) + '</span>' : '') + '</td>' + cajas + '<td class="caja"></td></tr>';
       }).join('');
     }).join('');
+    // 5 renglones en blanco para lo que se agregue al final y no venía en el vale
+    if (filas) {
+      filas += '<tr class="grupo"><td colspan="' + (4 + PASOS.length) + '">Agregado al final (no venía en el vale) · escribir artículo y cantidad</td></tr>';
+      for (var e = 0; e < 5; e++) { n++; filas += '<tr style="height:26px"><td class="num">' + n + '</td><td class="cant"></td><td></td>' + cajas + '<td class="caja"></td></tr>'; }
+    }
 
     var resp = responsablesVale(ev);
     var html = '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Vale de salida · ' + esc(ev.nombre) + '</title>' +
