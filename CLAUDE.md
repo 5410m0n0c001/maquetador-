@@ -88,6 +88,7 @@ respétalos; si un evento no los cumple, avisa antes de corregirlo.
 - QR del membrete: fácil de escanear (nivel L, margen blanco, ~100 px impreso). Si el evento tiene contraseña de invitados (rol `"cliente"`), el QR lleva solo la dirección de la app y debajo se escribe "Contraseña de invitados: …" (la contraseña identifica el evento); el minuto a minuto de la ficha explica a los invitados que escaneen el QR y entren con esa contraseña. La de anfitriones NUNCA se imprime (permite editar las mesas).
 - Orden: datos → mesas y lugares → minuto a minuto → staff → proveedores → montaje → croquis →
   INVITADOS POR MESA (mesa principal primero) → requisición.
+- Impresión: cada sección completa en su hoja (si no cabe en lo que queda, pasa entera a la siguiente con su título); solo invitados por mesa y vale de salida ocupan varias hojas. Hoja 1 = encabezado + información del evento completa (3 columnas). Montaje en una hoja (con sus notas) y el menú aparte.
 - El croquis va al PDF como IMAGEN (JPEG, `_croquisComoImagen`), no como SVG: con SVG (filtros, transparencias, hoja girada) la hoja sale en blanco en visores sencillos como WhatsApp.
 - Hora de término del minuto: la escrita en la actividad "(H:MM PM – H:MM PM)"; si no hay, se deduce (en gris).
 - Planos con zonas (Rancho Los Potrillos): vista Salón solo el salón (sin puente ni cóctel), vista Cóctel aparte;

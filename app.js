@@ -2825,7 +2825,22 @@
         ' .mods { column-gap: 8px; } .mod { margin-bottom: 7px; } .mod h3 { font-size: 10.5px; padding: 3px 8px; } .mod .k, .mod .v { padding: 2px 6px; } .mod .k { font-size: 7.5px; }' +
         ' .photos { grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; } .photos img { height: 120px; } .photos .desc { font-size: 8.5px; }' +
         ' .montajes { gap: 8px; } .mcard img { height: 150px; } .mcard h3 { font-size: 11px; }' +
-        ' .signs { margin-top: 26px; } .footer { margin-top: 12px; } }' +
+        ' .signs { margin-top: 26px; } .footer { margin-top: 12px; }' +
+        // Cada sección completa en su hoja: si no cabe en lo que queda, pasa entera a la siguiente (título junto con su contenido).
+        // Solo las largas (invitados por mesa, vale de salida) ocupan varias hojas.
+        ' .section { break-inside: avoid; page-break-inside: avoid; } .section h2, .section h3 { break-after: avoid; page-break-after: avoid; }' +
+        ' .section.page-break, .section.plano-pagina { break-inside: auto; page-break-inside: auto; }' +
+        // Hoja 1 más aprovechada: la información del evento en 3 columnas y con menos aire
+        ' .mods { column-count: 3; column-gap: 7px; } .mod { margin-bottom: 5px; font-size: 8.5px; line-height: 1.3; } .mod .fila { grid-template-columns: 38% 1fr; }' +
+        ' .mod .k { font-size: 7px; letter-spacing: .04em; }' +
+        // Montaje en una sola hoja: tarjetas en 3 columnas y fotos más bajas
+        ' .sec-montaje { break-before: page; page-break-before: always; } .sec-montaje .montajes { grid-template-columns: repeat(3, 1fr); gap: 6px; }' +
+        ' .sec-montaje .mcard img { height: 88px; } .sec-montaje .mcard .cuerpo { padding: 5px 7px 6px; } .sec-montaje .kv { grid-template-columns: 1fr; }' +
+        ' .sec-menu .photos img { height: 105px; } .cards { grid-template-columns: repeat(5, 1fr); }' +
+        // Proveedores compactos para que quepan en una hoja (los renglones para escribir a mano siguen)
+        ' .sec-prov td { padding: 2px 5px; font-size: 8.2px; line-height: 1.25; } .sec-prov .renglon { min-height: 12px; margin-top: 0; font-size: 7.5px; }' +
+        ' .sec-montaje .mcard { font-size: 7.8px; line-height: 1.25; } .sec-montaje .mcard .lleva div { padding: 1px 0; } .sec-montaje .mcard .lleva b { font-size: 7px; }' +
+        ' .sec-montaje .kv div { padding: 2px 0; } .sec-montaje .notas-fin { margin-top: 5px; } .sec-montaje table { margin-top: 5px !important; } .sec-montaje td, .sec-montaje th { padding: 1.5px 6px; font-size: 8px; } .sec-montaje h2 { margin-bottom: 4px; } }' +
       '</style></head><body>';
 
     html += '<div class="toolbar"><span>Vista previa · Ficha técnica' + (modoReq === 'vale' ? ' + Vale de salida' : ' + Inventario completo') + '</span><button onclick="window.print()">Imprimir / Guardar PDF</button></div>';
@@ -2926,7 +2941,8 @@
       var grupos = [];
       var agrupa = function (lista, uso) {
         lista.forEach(function (e) {
-          var nombre = typeLabels[e.type] || e.name || e.type;
+          // Cóctel con el nombre de cada pieza en el plano (periquera rectangular / redonda / con sombrilla, recepción)
+          var nombre = (uso !== 'Banquete' && uso !== 'Mesa principal' && e.name) || typeLabels[e.type] || e.name || e.type;
           var g = grupos.find(function (x) { return x.nombre === nombre && x.uso === uso; });
           if (!g) grupos.push(g = { nombre: nombre, uso: uso, n: 0, lugares: 0 });
           g.n++;
@@ -3009,7 +3025,7 @@
     // Proveedores externos: lo que falta queda en renglones para anotarlo a mano
     var provs = (data.proveedores || []).filter(function (p) { return p.servicio || p.nombre; });
     var renglon = function (t) { return '<div class="renglon">' + esc(t || '') + '</div>'; };
-    html += '<section class="section"><h2>Servicios y proveedores externos</h2><table class="grid"><thead><tr><th style="width:18%">Servicio</th><th style="width:24%">Proveedor / contacto</th><th style="width:18%">Horario</th><th>Condiciones y requerimientos</th></tr></thead><tbody>';
+    html += '<section class="section sec-prov"><h2>Servicios y proveedores externos</h2><table class="grid"><thead><tr><th style="width:18%">Servicio</th><th style="width:24%">Proveedor / contacto</th><th style="width:18%">Horario</th><th>Condiciones y requerimientos</th></tr></thead><tbody>';
     provs.forEach(function (p) {
       var horas = [['llegada', 'Llega'], ['inicio', 'Inicia'], ['fin', 'Termina']].map(function (x) {
         return p[x[0]] ? '<div>' + x[1] + ' ' + esc(h12(p[x[0]])) + '</div>' : renglon(x[1] + ':');
@@ -3150,7 +3166,7 @@
       return claves.length === 1 ? claves[0] + ' sillas por mesa' : claves.sort(function (a, b) { return b - a; }).map(function (k) { return cuenta[k] + ' mesas de ' + k; }).join(' y ') + ' sillas';
     };
     if (gruposMesa.length || fotosMontaje.length || montajeRows.length) {
-      html += '<section class="section"><h2>Montaje</h2>' + (montajeRows.length ? '<div class="kv">' + montajeRows.map(function (f) {
+      html += '<section class="section sec-montaje"><h2>Montaje</h2>' + (montajeRows.length ? '<div class="kv">' + montajeRows.map(function (f) {
         return '<div' + (f.type === 'textarea' ? ' class="wide"' : '') + '><b>' + esc(f.label) + '</b>' + esc(m[f.k]) + '</div>';
       }).join('') + '</div>' : '');
       // Montaje complementario sin mesas asignadas: el pendiente va aquí mismo, junto al montaje
@@ -3185,7 +3201,7 @@
     }
     // Menú: fotos grandes con su descripción y al final las notas del menú
     if (fotosMenu.length) {
-      html += '<section class="section"><h2>Menú</h2>' + fotosHtml(fotosMenu).replace('<div class="photos">', '<div class="photos" style="grid-template-columns: repeat(' + Math.min(fotosMenu.length, 4) + ', 1fr)">') + (modJuntoAFotos.menu ? '<div class="notas-fin">' + modJuntoAFotos.menu + '</div>' : '') + '</section>';
+      html += '<section class="section sec-menu"><h2>Menú</h2>' + fotosHtml(fotosMenu).replace('<div class="photos">', '<div class="photos" style="grid-template-columns: repeat(' + Math.min(fotosMenu.length, 4) + ', 1fr)">') + (modJuntoAFotos.menu ? '<div class="notas-fin">' + modJuntoAFotos.menu + '</div>' : '') + '</section>';
     }
 
     // Croquis en hoja completa (antes de la requisición: así los saltos de hoja no dejan huecos)
