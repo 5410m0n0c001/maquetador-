@@ -2829,18 +2829,26 @@
         // Cada sección completa en su hoja: si no cabe en lo que queda, pasa entera a la siguiente (título junto con su contenido).
         // Solo las largas (invitados por mesa, vale de salida) ocupan varias hojas.
         ' .section { break-inside: avoid; page-break-inside: avoid; } .section h2, .section h3 { break-after: avoid; page-break-after: avoid; }' +
-        ' .section.page-break, .section.plano-pagina { break-inside: auto; page-break-inside: auto; }' +
+        ' .section.page-break, .section.plano-pagina, .section.sec-info { break-inside: auto; page-break-inside: auto; }' +
+        // Minuto a minuto y proveedores empiezan en hoja nueva: así nunca comparten hoja con otra sección aunque se alarguen
+        ' .sec-minuto, .sec-prov { break-before: page; page-break-before: always; }' +
+        // Las secciones que van solas en su hoja usan letra y renglones más grandes para aprovecharla
+        ' .sec-minuto td, .sec-minuto th { padding: 3.5px 7px; font-size: 9.6px; line-height: 1.3; } .sec-minuto h2 { font-size: 15px; }' +
+        // Mesas y lugares y sobrantes/faltantes caben en la hoja 1, después de la información del evento
+        ' .cards { gap: 5px; margin-bottom: 6px; } .card { padding: 3px 7px; } .hero { margin: 4px 0 5px; } .letterhead { padding-bottom: 4px; }' +
+        ' .sec-mesas, .sec-revision { margin-top: 5px; } .sec-mesas td, .sec-mesas th { padding: 1.5px 6px; font-size: 8.3px; } .sec-mesas h2 { margin-bottom: 3px; }' +
+        ' .sec-revision .pendientes { margin: 0; padding: 4px 8px; font-size: 8px; line-height: 1.25; } .sec-revision ul { column-count: 2; column-gap: 14px; }' +
         // Hoja 1 más aprovechada: la información del evento en 3 columnas y con menos aire
-        ' .mods { column-count: 3; column-gap: 7px; } .mod { margin-bottom: 5px; font-size: 8.5px; line-height: 1.3; } .mod .fila { grid-template-columns: 38% 1fr; }' +
-        ' .mod .k { font-size: 7px; letter-spacing: .04em; }' +
+        ' .sec-info .mods { column-count: 4; column-gap: 6px; column-fill: balance; } .sec-info .mod { margin-bottom: 4px; font-size: 8.3px; line-height: 1.25; } .sec-info .mod .fila { display: block; }' +
+        ' .sec-info .mod .k { font-size: 6.5px; letter-spacing: .04em; border-right: 0; padding: 2px 6px 0; background: none; } .sec-info .mod .v { padding: 0 6px 2px; } .sec-info .mod h3 { padding: 2px 6px; }' +
         // Montaje en una sola hoja: tarjetas en 3 columnas y fotos más bajas
         ' .sec-montaje { break-before: page; page-break-before: always; } .sec-montaje .montajes { grid-template-columns: repeat(3, 1fr); gap: 6px; }' +
         ' .sec-montaje .mcard img { height: 88px; } .sec-montaje .mcard .cuerpo { padding: 5px 7px 6px; } .sec-montaje .kv { grid-template-columns: 1fr; }' +
-        ' .sec-menu .photos img { height: 105px; } .cards { grid-template-columns: repeat(5, 1fr); }' +
+        ' .sec-menu .photos { grid-template-columns: repeat(6, 1fr) !important; gap: 5px; } .sec-menu .photos img { height: 80px; } .sec-staff td, .sec-staff th { padding: 2px 5px; } .sec-staff tr.vacia td { height: 15px; } .cards { grid-template-columns: repeat(5, 1fr); }' +
         // Proveedores compactos para que quepan en una hoja (los renglones para escribir a mano siguen)
-        ' .sec-prov td { padding: 2px 5px; font-size: 8.2px; line-height: 1.25; } .sec-prov .renglon { min-height: 12px; margin-top: 0; font-size: 7.5px; }' +
+        ' .sec-prov td { padding: 3px 6px; font-size: 9.2px; line-height: 1.3; } .sec-prov .renglon { min-height: 14px; margin-top: 0; font-size: 8.2px; }' +
         ' .sec-montaje .mcard { font-size: 7.8px; line-height: 1.25; } .sec-montaje .mcard .lleva div { padding: 1px 0; } .sec-montaje .mcard .lleva b { font-size: 7px; }' +
-        ' .sec-montaje .kv div { padding: 2px 0; } .sec-montaje .notas-fin { margin-top: 5px; } .sec-montaje table { margin-top: 5px !important; } .sec-montaje td, .sec-montaje th { padding: 1.5px 6px; font-size: 8px; } .sec-montaje h2 { margin-bottom: 4px; } }' +
+        ' .sec-montaje .kv div { padding: 2px 0; } .sec-montaje .mod, .sec-menu .mod { margin-bottom: 4px; font-size: 8.3px; line-height: 1.25; } .sec-montaje .mod .k, .sec-montaje .mod .v, .sec-menu .mod .k, .sec-menu .mod .v { padding: 1.5px 6px; } .sec-montaje .notas-fin { margin-top: 5px; } .sec-montaje table { margin-top: 5px !important; } .sec-montaje td, .sec-montaje th { padding: 1.5px 6px; font-size: 8px; } .sec-montaje h2 { margin-bottom: 4px; } }' +
       '</style></head><body>';
 
     html += '<div class="toolbar"><span>Vista previa · Ficha técnica' + (modoReq === 'vale' ? ' + Vale de salida' : ' + Inventario completo') + '</span><button onclick="window.print()">Imprimir / Guardar PDF</button></div>';
@@ -2933,7 +2941,7 @@
         if (notasMenu.length) modJuntoAFotos.menu = modulo('Notas del menú', notasMenu);
       } else briefHtml += modulo(s.title, rows);
     });
-    if (briefHtml) html += '<section class="section"><h2>Información del evento</h2><div class="mods">' + briefHtml + '</div></section>';
+    if (briefHtml) html += '<section class="section sec-info"><h2>Información del evento</h2><div class="mods">' + briefHtml + '</div></section>';
 
 
     // Mesas y lugares: desglose por tipo y cuadre contra los invitados
@@ -2952,7 +2960,7 @@
       agrupa(L.principal, 'Mesa principal');
       agrupa(L.banquete, 'Banquete');
       agrupa(L.coctel, 'Cóctel (no cuenta para el banquete)');
-      html += '<section class="section block"><h2>Mesas y lugares</h2><table class="grid"><thead><tr><th>Tipo</th><th style="width:12%">Cantidad</th><th style="width:14%">Lugares</th><th style="width:34%">Uso</th></tr></thead><tbody>' +
+      html += '<section class="section block sec-mesas"><h2>Mesas y lugares</h2><table class="grid"><thead><tr><th>Tipo</th><th style="width:12%">Cantidad</th><th style="width:14%">Lugares</th><th style="width:34%">Uso</th></tr></thead><tbody>' +
         grupos.map(function (g) { return '<tr><td><strong>' + esc(g.nombre) + '</strong></td><td>' + g.n + '</td><td>' + (g.lugares || '-') + '</td><td>' + esc(g.uso) + '</td></tr>'; }).join('') +
         '</tbody></table>';
       var dif = L.total - invitadosN;
@@ -2974,8 +2982,10 @@
 
     // Sobrantes y faltantes: vale de salida contra plano (y minuto a minuto)
     var difs = window.PEGVale && window.PEGVale.diferencias ? window.PEGVale.diferencias() : [];
+    // Se imprime al inicio de la sección del vale de salida (es la comparación vale contra plano)
+    var revisionHtml = '';
     if (difs.length) {
-      html += '<section class="section"><div class="pendientes revision"><b>Sobrantes y faltantes: vale de salida contra plano (y minuto a minuto)</b><ul>' +
+      revisionHtml = '<section class="section sec-revision"><div class="pendientes revision"><b>Sobrantes y faltantes: vale de salida contra plano (y minuto a minuto)</b><ul>' +
         difs.map(function (x) { return '<li>' + esc(x.texto) + '</li>'; }).join('') + '</ul></div></section>';
     }
 
@@ -2987,7 +2997,7 @@
     };
     var minuto = (data.minuto || []).filter(function (r) { return r.hora || r.actividad; });
     var hayDeducidas = false;
-    html += '<section class="section"><h2>Minuto a minuto</h2>' +
+    html += '<section class="section sec-minuto"><h2>Minuto a minuto</h2>' +
       (accesosCliente.length ? '<p class="notas-fin">Invitados: escanea el QR de arriba y entra con la contraseña <b>' + esc(accesosCliente[0].clave) + '</b> para ver el plano en 3D y el minuto a minuto.</p>' : '') +
       '<table class="grid minuto"><thead><tr><th style="width:10%">Inicia</th><th style="width:10%">Termina</th><th>Actividad</th><th style="width:27%">Responsable</th></tr></thead><tbody>';
     minuto.forEach(function (r, i) {
@@ -3016,7 +3026,8 @@
     if (!tieneRol('Mesero')) for (var vs = 0; vs < 6; vs++) staffVacias += vaciaStaff('Mesero');
     if (!tieneRol('Barra')) staffVacias += vaciaStaff('Barra') + vaciaStaff('Barra');
     staffVacias += vaciaStaff('') + vaciaStaff('');
-    html += '<section class="section"><h2>Staff y fuerza de trabajo del capitán</h2>' +
+    // El staff se imprime después del menú, en la misma hoja (cabe junto a él)
+    var staffHtml = '<section class="section sec-staff"><h2>Staff y fuerza de trabajo del capitán</h2>' +
       '<p class="muted">' + (staffFilas ? esc(window.PEGStaff.resumen()) + ' · ' : '') + 'Meseros con las mesas que atiende cada uno y quién va en la posición de barra.' +
       (!tieneRol('Mesero') || !tieneRol('Barra') ? ' <b>Falta asignar ' + [!tieneRol('Mesero') && 'meseros', !tieneRol('Barra') && 'barra'].filter(Boolean).join(' y ') + ':</b> escribe los nombres en los renglones.' : '') + '</p>' +
       (data.asignacionEspecial ? '<div class="pendientes"><b>Asignación especial del planner · la verifica el capitán</b><div>' + esc(data.asignacionEspecial).replace(/\n/g, '<br>') + '</div></div>' : '') +
@@ -3025,7 +3036,7 @@
     // Proveedores externos: lo que falta queda en renglones para anotarlo a mano
     var provs = (data.proveedores || []).filter(function (p) { return p.servicio || p.nombre; });
     var renglon = function (t) { return '<div class="renglon">' + esc(t || '') + '</div>'; };
-    html += '<section class="section sec-prov"><h2>Servicios y proveedores externos</h2><table class="grid"><thead><tr><th style="width:18%">Servicio</th><th style="width:24%">Proveedor / contacto</th><th style="width:18%">Horario</th><th>Condiciones y requerimientos</th></tr></thead><tbody>';
+    html += '<section class="section sec-prov"><h2>Servicios y proveedores externos</h2><table class="grid"><thead><tr><th style="width:17%">Servicio</th><th style="width:31%">Proveedor / contacto</th><th style="width:15%">Horario</th><th>Condiciones y requerimientos</th></tr></thead><tbody>';
     provs.forEach(function (p) {
       var horas = [['llegada', 'Llega'], ['inicio', 'Inicia'], ['fin', 'Termina']].map(function (x) {
         return p[x[0]] ? '<div>' + x[1] + ' ' + esc(h12(p[x[0]])) + '</div>' : renglon(x[1] + ':');
@@ -3204,6 +3215,8 @@
       html += '<section class="section sec-menu"><h2>Menú</h2>' + fotosHtml(fotosMenu).replace('<div class="photos">', '<div class="photos" style="grid-template-columns: repeat(' + Math.min(fotosMenu.length, 4) + ', 1fr)">') + (modJuntoAFotos.menu ? '<div class="notas-fin">' + modJuntoAFotos.menu + '</div>' : '') + '</section>';
     }
 
+    html += staffHtml;
+
     // Croquis en hoja completa (antes de la requisición: así los saltos de hoja no dejan huecos)
     html += '<section class="section plano-pagina ' + (horizontal ? 'plano-h' : 'plano-v') + '"><h2>Plano y distribución</h2>' + (vistasFicha.length
       ? '<div class="vistas-plano vistas-' + vistasFicha.length + '">' + vistasFicha.map(function (v) {
@@ -3255,8 +3268,10 @@
         '<section class="reqp page-break">' +
         '<p class="muted" style="margin:0 0 6px">' + notaReq + '</p>' +
         (req.pendientes.length ? '<div class="pendientes"><b>Falta definir</b><ul>' + req.pendientes.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></div>' : '') +
-        reqBody + '</section>';
+        revisionHtml + reqBody + '</section>';
+      revisionHtml = '';
     }
+    html += revisionHtml;
 
     if (isPlanner) {
       html += '<div class="signs"><div>Firma del cliente</div><div>Firma del planner</div><div>Fecha</div></div>';

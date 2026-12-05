@@ -674,16 +674,18 @@
     var dePEG = v.items.filter(function (i) { return !i.surte; });
     var externos = v.items.filter(function (i) { return !!i.surte; });
     var filas = agrupar(dePEG).map(function (grupo) {
-      return '<tr class="grupo"><td colspan="' + (4 + PASOS.length) + '">' + esc(grupo.categoria) + '</td></tr>' + grupo.items.map(function (i) {
+      // Cada categoría en su propio tbody: al imprimir, el título del grupo no se queda solo al pie de la hoja
+      return '<tbody class="grp"><tr class="grupo"><td colspan="' + (4 + PASOS.length) + '">' + esc(grupo.categoria) + '</td></tr>' + grupo.items.map(function (i) {
         n++;
         return '<tr><td class="num">' + n + '</td><td class="cant">' + esc(i.cant) + '</td><td>' + esc(i.nombre) +
           (i.nota ? ' <span class="nota">· ' + esc(i.nota) + '</span>' : '') + '</td>' + cajas + '<td class="caja"></td></tr>';
-      }).join('');
+      }).join('') + '</tbody>';
     }).join('');
     // 5 renglones en blanco para lo que se agregue al final y no venía en el vale
     if (filas) {
-      filas += '<tr class="grupo"><td colspan="' + (4 + PASOS.length) + '">Agregado al final (no venía en el vale) · escribir artículo y cantidad</td></tr>';
+      filas += '<tbody class="grp"><tr class="grupo"><td colspan="' + (4 + PASOS.length) + '">Agregado al final (no venía en el vale) · escribir artículo y cantidad</td></tr>';
       for (var e = 0; e < 5; e++) { n++; filas += '<tr style="height:26px"><td class="num">' + n + '</td><td class="cant"></td><td></td>' + cajas + '<td class="caja"></td></tr>'; }
+      filas += '</tbody>';
     }
 
     var resp = responsablesVale(ev);
@@ -701,7 +703,7 @@
       '.inst{background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:6px 10px;margin-bottom:8px;line-height:1.45}' +
       'table{width:100%;border-collapse:collapse}th{background:var(--ink);color:#fff;font-weight:500;padding:4px 5px;text-align:center;font-size:9px;line-height:1.2}th small{display:block;color:#EFE7E1;font-weight:400}' +
       'th.izq{text-align:left}td{border-bottom:1px solid var(--line);padding:3px 5px;vertical-align:middle}tr{break-inside:avoid}' +
-      'tr.grupo td{background:#FAF2ED;font-weight:600;color:var(--pink);padding:4px 5px}td.num{color:var(--gray);width:22px}td.cant{font-weight:600;width:40px;text-align:center}' +
+      'h2{break-after:avoid;page-break-after:avoid}tr.grupo{break-after:avoid;page-break-after:avoid}tr.grupo td{background:#FAF2ED;font-weight:600;color:var(--pink);padding:4px 5px}td.num{color:var(--gray);width:22px}td.cant{font-weight:600;width:40px;text-align:center}' +
       'td.caja{width:62px;border-left:1px solid var(--line)}.nota{color:var(--gray)}' +
       'h2.externos{font-size:13px;color:var(--pink);margin:14px 0 6px}table.ext td{font-size:9.5px}td.centro{text-align:center}' +
       '.firmas{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:12px;break-inside:avoid}.firma{border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-height:92px}' +
@@ -725,7 +727,7 @@
         'Al regresar a bodega se marca la condición: <b>B</b> bien · <b>D</b> dañado · <b>F</b> faltante.</div>' +
       '<table><thead><tr><th>#</th><th>Solicitado</th><th class="izq">Artículo</th>' +
         PASOS.map(function (p) { return '<th>' + p.n + '. ' + p.titulo + '<small>' + p.quien + '</small></th>'; }).join('') +
-        '<th>Condición<small>B / D / F</small></th></tr></thead><tbody>' + (filas || '<tr><td colspan="' + (4 + PASOS.length) + '">Todo lo surte un proveedor externo.</td></tr>') + '</tbody></table>' +
+        '<th>Condición<small>B / D / F</small></th></tr></thead>' + (filas || '<tbody><tr><td colspan="' + (4 + PASOS.length) + '">Todo lo surte un proveedor externo.</td></tr></tbody>') + '</table>' +
       (externos.length ? '<h2 class="externos">Artículos que surte un proveedor externo (no pasan por bodega)</h2><table class="ext"><thead><tr><th>#</th><th>Solicitado</th><th class="izq">Artículo</th><th class="izq">Lo contrata</th><th class="izq">Proveedor y teléfono</th><th>Hora de llegada</th><th>Quién entrega</th><th>Quién recibe (firma)</th><th>Cant. recibida</th></tr></thead><tbody>' +
         externos.map(function (i) {
           n++;
