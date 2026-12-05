@@ -739,7 +739,16 @@
     // Un plano no se pierde: borrar mucho, vaciarlo o cambiarlo por otra plantilla requiere la contraseña de planner.
     // Sin ella no se guarda y el plano regresa a como estaba guardado.
     var perdidas = perdidasDelPlano(_planoGuardado, _event.data.layout);
-    if (perdidas.length && !autorizado) {
+    // Anfitrión ("Llenar mis mesas"): su guardado parte del plano guardado, así que solo puede quitar invitados (sus propios
+    // nombres), nunca elementos. Basta con que confirme; no se le pide la contraseña de planner.
+    // Si no confirma, sus cambios siguen en el panel para que los corrija.
+    if (perdidas.length && !autorizado && desdeAnfitrion) {
+      if (!window.confirm('Vas a quitar invitados de tus mesas:\n\n• ' + perdidas.join('\n• ') + '\n\n¿Seguro que quieres guardar?')) {
+        _event.data.layout = JSON.parse(JSON.stringify(_planoGuardado));
+        return Promise.resolve('sin_confirmar');
+      }
+      autorizado = true;
+    } else if (perdidas.length && !autorizado) {
       if (_pidiendoClave) return Promise.resolve('esperando');
       _pidiendoClave = true;
       clearTimeout(_saveTimer);
