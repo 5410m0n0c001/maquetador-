@@ -473,6 +473,99 @@ window.Visualizer3D = (function () {
   // El respaldo queda hacia +z, igual que antes.
   // Paleta de la decoración del evento (para el back): la del brief o, si no hay, los colores del montaje
   // (caminos, servilletas y manteles de las mesas). Devuelve colores hex sin repetir.
+  // Cabina Magazine (portada de revista): un "back" o un proveedor genérico cuyo nombre diga magazine/revista.
+  function _esMagazine(elem) {
+    return (elem.type === 'backdrop' || elem.type === 'vendor_generic') && /magazine|revista/i.test(elem.name || elem.label || '');
+  }
+
+  // Marco gigante de portada (abierto al centro para pararse dentro), fondo con la paleta del evento,
+  // aro de luz con celular al frente y mesita con impresora. Atrás = -z, frente = +z.
+  function _buildMagazineBooth(group, elem, w, h) {
+    var ev = window.PEGEventos && window.PEGEventos.getEvent ? window.PEGEventos.getEvent() : null;
+    var b = (ev && ev.data && ev.data.brief) || {};
+    var titulo = String(b.festejados || '').replace(/^\s*(xv|mis xv|boda)\s*(años)?\s*(de)?\s*/i, '').trim().toUpperCase() || 'MAGAZINE';
+    var MESES = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+    var f = /^(\d{4})-(\d{2})-(\d{2})/.exec(b.fecha_evento || '');
+    var fecha = f ? (parseInt(f[3], 10) + ' ' + MESES[parseInt(f[2], 10) - 1] + ' ' + f[1]) : 'EDICIÓN ESPECIAL';
+    var paleta = _paletaDecoracion();
+    var acento = paleta[0] || '#1e3a8a';
+    var mesh = function (geo, mat, x, y, z) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; group.add(m); return m; };
+    var blanco = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
+    var negro = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.4, metalness: 0.3 });
+    var metal = new THREE.MeshStandardMaterial({ color: 0xb8bcc4, roughness: 0.3, metalness: 0.8 });
+
+    // Alfombra y fondo liso con el color de la decoración
+    mesh(new THREE.BoxGeometry(w, 0.015, h), new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.95 }), 0, 0.008, 0);
+    var altoFondo = 2.4;
+    mesh(new THREE.BoxGeometry(w, altoFondo, 0.06), new THREE.MeshStandardMaterial({ color: new THREE.Color(acento).lerp(new THREE.Color(0xffffff), 0.55).getHex(), roughness: 0.9 }), 0, altoFondo / 2, -h / 2 + 0.03);
+
+    // Portada: proporción de revista (1 : 1.3), con ventana transparente al centro
+    var fw = Math.min(w * 0.72, 2.0), fh = Math.min(fw * 1.3, 2.5), zM = -h / 2 + Math.min(0.75, h * 0.35), y0 = 0.08;
+    var CW = 600, CH = Math.round(CW * fh / fw);
+    var cv = document.createElement('canvas'); cv.width = CW; cv.height = CH;
+    var g = cv.getContext('2d');
+    var bT = CH * 0.2, bB = CH * 0.13, bL = CW * 0.11, bR = CW * 0.11;   // bordes impresos de la portada
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, CW, CH);
+    g.clearRect(bL, bT, CW - bL - bR, CH - bT - bB);
+    g.textBaseline = 'alphabetic'; g.textAlign = 'center';
+    g.fillStyle = '#555'; g.font = '600 20px Arial, sans-serif';
+    g.fillText('EDICIÓN ESPECIAL  ·  ' + fecha, CW / 2, CH * 0.04);
+    var tam = 170; g.font = '700 ' + tam + 'px Didot, "Bodoni MT", "Times New Roman", Georgia, serif';
+    while (g.measureText(titulo).width > CW * 0.9 && tam > 40) { tam -= 6; g.font = '700 ' + tam + 'px Didot, "Bodoni MT", "Times New Roman", Georgia, serif'; }
+    g.fillStyle = acento; g.fillText(titulo, CW / 2, bT - CH * 0.02);
+    // Encabezados en los costados (en vertical) y abajo
+    g.fillStyle = '#111'; g.font = '700 22px Arial, sans-serif';
+    g.save(); g.translate(bL * 0.62, CH * 0.6); g.rotate(-Math.PI / 2); g.fillText('LA NOCHE MÁS ESPERADA', 0, 0); g.restore();
+    g.save(); g.translate(CW - bR * 0.38, CH * 0.6); g.rotate(-Math.PI / 2); g.fillText('ESTILO · GLAMOUR · FIESTA', 0, 0); g.restore();
+    g.textAlign = 'left'; g.font = '700 26px Arial, sans-serif'; g.fillStyle = acento;
+    g.fillText('XV AÑOS', bL, CH - bB * 0.55);
+    g.fillStyle = '#333'; g.font = '18px Arial, sans-serif';
+    g.fillText('Fotos exclusivas de la fiesta del año', bL, CH - bB * 0.22);
+    // Código de barras
+    var bx = CW - bR - 120, by = CH - bB * 0.85;
+    g.fillStyle = '#fff'; g.fillRect(bx - 6, by - 4, 126, bB * 0.75);
+    g.fillStyle = '#000';
+    for (var k = 0, x = bx; x < bx + 112; k++) { var bw = (k * 7 % 3) + 1; g.fillRect(x, by, bw, bB * 0.5); x += bw + 2; }
+    var tex = new THREE.CanvasTexture(cv);
+    var portada = new THREE.Mesh(new THREE.PlaneGeometry(fw, fh), new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.5, roughness: 0.6 }));
+    portada.position.set(0, y0 + fh / 2, zM + 0.031); group.add(portada);
+    // Grosor del marco (detrás de la impresión) y patas de apoyo
+    var mT = fh * (bT / CH), mB = fh * (bB / CH), mL = fw * (bL / CW), mR = fw * (bR / CW);
+    mesh(new THREE.BoxGeometry(fw, mT, 0.06), blanco, 0, y0 + fh - mT / 2, zM);
+    mesh(new THREE.BoxGeometry(fw, mB, 0.06), blanco, 0, y0 + mB / 2, zM);
+    mesh(new THREE.BoxGeometry(mL, fh - mT - mB, 0.06), blanco, -fw / 2 + mL / 2, y0 + mB + (fh - mT - mB) / 2, zM);
+    mesh(new THREE.BoxGeometry(mR, fh - mT - mB, 0.06), blanco, fw / 2 - mR / 2, y0 + mB + (fh - mT - mB) / 2, zM);
+    [-1, 1].forEach(function (s) {
+      mesh(new THREE.BoxGeometry(0.08, 0.04, 0.6), negro, s * (fw / 2 - mL / 2), 0.02, zM - 0.15);
+      var tirante = mesh(new THREE.BoxGeometry(0.03, fh * 0.55, 0.03), negro, s * (fw / 2 - mL / 2), fh * 0.27, zM - 0.22);
+      tirante.rotation.x = -0.35;
+    });
+
+    // Aro de luz con tripié y celular, al frente mirando hacia la portada
+    var zL = h / 2 - 0.35, alto = 1.55;
+    var cima = new THREE.Vector3(0, 0.72, zL);
+    for (var p = 0; p < 3; p++) {
+      var ang = p * Math.PI * 2 / 3 + Math.PI / 2, pie = new THREE.Vector3(Math.cos(ang) * 0.32, 0, zL + Math.sin(ang) * 0.32);
+      var dir = new THREE.Vector3().subVectors(cima, pie), largo = dir.length();
+      var pata = mesh(new THREE.CylinderGeometry(0.012, 0.012, largo, 6), negro, (cima.x + pie.x) / 2, (cima.y + pie.y) / 2, (cima.z + pie.z) / 2);
+      pata.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    }
+    mesh(new THREE.CylinderGeometry(0.018, 0.018, alto - 0.7, 8), negro, 0, 0.7 + (alto - 0.7) / 2, zL);
+    var aro = mesh(new THREE.TorusGeometry(0.23, 0.025, 10, 40), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff7e6, emissiveIntensity: 1.2 }), 0, alto + 0.23, zL);
+    aro.castShadow = false;
+    mesh(new THREE.BoxGeometry(0.08, 0.16, 0.012), negro, 0, alto + 0.23, zL);
+    mesh(new THREE.BoxGeometry(0.03, 0.03, 0.06), metal, 0, alto + 0.23, zL + 0.03);
+    var luz = new THREE.PointLight(0xfff4e0, 0.6, 3.5); luz.position.set(0, alto + 0.23, zL - 0.1); group.add(luz);
+
+    // Mesita con impresora de fotos (a un lado del frente)
+    var xI = w / 2 - 0.3, zI = h / 2 - 0.3;
+    mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.03, 20), blanco, xI, 0.95, zI);
+    mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.93, 8), metal, xI, 0.47, zI);
+    mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.02, 20), metal, xI, 0.01, zI);
+    mesh(new THREE.BoxGeometry(0.26, 0.12, 0.2), negro, xI, 1.025, zI);
+    mesh(new THREE.BoxGeometry(0.1, 0.005, 0.15), blanco, xI, 1.09, zI + 0.06);
+  }
+
   function _paletaDecoracion() {
     var HEX = { rojo: '#b91c1c', negro: '#111111', blanco: '#ffffff', dorado: '#c9a96e', plata: '#c0c0c0', plateado: '#c0c0c0',
       champagne: '#e8d8b8', beige: '#e7d8c0', arena: '#d6c3a3', rosa: '#f9a8d4', palo_de_rosa: '#d8a7a7', fucsia: '#db2777', fuchsia: '#db2777',
@@ -3715,6 +3808,9 @@ window.Visualizer3D = (function () {
       foliage.castShadow = true;
       group.add(foliage);
 
+    } else if (_esMagazine(elem)) {
+      _buildMagazineBooth(group, elem, w, h);
+
     } else if (elem.type === 'backdrop') {
       // Back: portería metálica (2 postes y travesaño) con cortinas plisadas y guirnalda de globos.
       // La altura es fija (2.6 m): en el plano "h" es solo la profundidad.
@@ -3944,6 +4040,9 @@ window.Visualizer3D = (function () {
       var saxoLight = new THREE.PointLight(0xffedd5, 0.6, 4);
       saxoLight.position.set(0, 2.5, 0);
       group.add(saxoLight);
+
+    } else if (_esMagazine(elem)) {
+      _buildMagazineBooth(group, elem, w, h);
 
     } else if (elem.type === 'vendor_generic') {
       // Generic vendor booth / stall
