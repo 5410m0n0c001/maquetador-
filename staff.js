@@ -93,11 +93,11 @@
       '<textarea class="form-input" id="staff-asignacion" rows="3" placeholder="Lo que el capitán debe vigilar en este evento">' + esc(t) + '</textarea></div>';
     return t ? '<div class="staff-asignacion"><b><i class="fa-solid fa-clipboard-check"></i> Asignación especial para el capitán</b><p>' + esc(t).replace(/\n/g, '<br>') + '</p></div>' : '';
   }
-  // Contraseñas del evento (solo el planner las ve): anfitriones, meseros y DJ
+  // Contraseñas del evento (solo el planner las ve): anfitriones, invitados, meseros y DJ
   function accesosHtml(editar) {
     if (!editar || (PE() && PE().capitan && PE().capitan())) return '';
     var acc = evento().data.accesos || [];
-    var nombre = { cliente: 'Anfitriones e invitados', mesero: 'Meseros', dj: 'DJ' };
+    var nombre = { anfitrion: 'Anfitriones', cliente: 'Invitados', mesero: 'Meseros', dj: 'DJ' };
     return '<div class="staff-asignacion"><b><i class="fa-solid fa-key"></i> Contraseñas del evento</b>' + (acc.length ? '<p>' + acc.map(function (a) {
       return esc(nombre[a.rol] || a.rol) + ': <b>' + esc(a.clave) + '</b>' + (a.rol === 'dj' && a.nombre ? ' (' + esc(a.nombre) + ')' : '');
     }).join(' · ') + '</p>' : '<p>Todavía no tiene. Se crean solas al abrir el evento cuando ya tiene festejados y DJ.</p>') + '</div>';
@@ -108,7 +108,7 @@
     var btn = url ? '<a class="event-btn active" href="' + esc(url) + '" target="_blank" rel="noopener"><i class="fa-solid fa-file-excel"></i> Abrir Excel de invitados por mesa</a>' : '';
     if (editar && !(PE() && PE().capitan && PE().capitan())) return '<div class="staff-asignacion"><b><i class="fa-solid fa-file-excel"></i> Excel de invitados por mesa</b>' +
       '<input class="form-input" id="staff-excel" type="url" placeholder="Pega aquí el enlace para compartir de OneDrive" value="' + esc(evento().data.excelInvitados || '') + '">' +
-      (btn ? '<p>' + btn + '</p>' : '') + '<p class="vale-sub">Lo ven el planner y el capitán (también en la ficha técnica); meseros y anfitriones no.</p></div>';
+      (btn ? '<p>' + btn + '</p>' : '') + '<p class="vale-sub">Lo ven el planner y el capitán (también en la ficha técnica); meseros, anfitriones e invitados no.</p></div>';
     return btn ? '<div class="staff-asignacion"><b><i class="fa-solid fa-file-excel"></i> Excel de invitados por mesa</b><p>' + btn + '</p></div>' : '';
   }
   function cerrar() { if (_modal) _modal.remove(); if (PE() && PE().guardarPendiente) PE().guardarPendiente(); }

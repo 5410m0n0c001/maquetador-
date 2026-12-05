@@ -2669,8 +2669,9 @@
     var horario = [b.hora_inicio, b.hora_cierre].filter(Boolean).map(h12).join(' – ');
 
     // ── QR al evento ──
-    // Con contraseña de anfitriones (data.accesos rol "cliente"), la contraseña identifica el evento: el QR lleva solo
-    // la dirección de la app (corta = QR con pocos cuadros, fácil de escanear) y abajo se escribe la contraseña.
+    // Con contraseña de invitados (data.accesos rol "cliente"), la contraseña identifica el evento: el QR lleva solo la
+    // dirección de la app (corta = QR con pocos cuadros, fácil de escanear) y abajo se escribe la contraseña de INVITADOS.
+    // La de anfitriones (rol "anfitrion") NO se imprime: permite editar las mesas.
     // Nivel de corrección L y margen blanco de 4 módulos alrededor para que cualquier celular lo lea.
     var qrSvg = '', qrTexto = 'Escanea para ver el evento';
     var accesosCliente = (data.accesos || []).filter(function (a) { return a && a.rol === 'cliente' && a.clave; });
@@ -2682,7 +2683,7 @@
       qrSvg = qr.createSvgTag({ cellSize: 4, margin: 16, scalable: true });
       if (accesosCliente.length) {
         qrTexto = 'Escanea para ver el plano y el minuto a minuto' + accesosCliente.map(function (a) {
-          return '<div class="qr-clave">' + esc(a.nombre || 'Anfitriones') + ': <b>' + esc(a.clave) + '</b></div>';
+          return '<div class="qr-clave">Contraseña de invitados: <b>' + esc(a.clave) + '</b></div>';
         }).join('');
       }
     }
@@ -2965,7 +2966,9 @@
     };
     var minuto = (data.minuto || []).filter(function (r) { return r.hora || r.actividad; });
     var hayDeducidas = false;
-    html += '<section class="section"><h2>Minuto a minuto</h2><table class="grid minuto"><thead><tr><th style="width:10%">Inicia</th><th style="width:10%">Termina</th><th>Actividad</th><th style="width:27%">Responsable</th></tr></thead><tbody>';
+    html += '<section class="section"><h2>Minuto a minuto</h2>' +
+      (accesosCliente.length ? '<p class="notas-fin">Invitados: escanea el QR de arriba y entra con la contraseña <b>' + esc(accesosCliente[0].clave) + '</b> para ver el plano en 3D y el minuto a minuto.</p>' : '') +
+      '<table class="grid minuto"><thead><tr><th style="width:10%">Inicia</th><th style="width:10%">Termina</th><th>Actividad</th><th style="width:27%">Responsable</th></tr></thead><tbody>';
     minuto.forEach(function (r, i) {
       var termina = r.fin || '', deducida = false;
       // Si la actividad trae su rango escrito, p. ej. "(6:50 PM – 10:30 PM)", el término sale de ahí

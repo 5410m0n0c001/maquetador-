@@ -329,9 +329,9 @@
   var _perfil = null;           // { nombre, rol, foto } del usuario con sesión activa
   var _capitan = null;          // nombre del capitán con sesión abierta (null = planner o solo lectura)
   var _capitanPermitidos = [];  // ids de eventos si el capitán entró con una clave en data.accesos (rol capitan/coordinador)
-  var _rolVista = 'cliente';  // perfil de solo ver que abrió la contraseña: cliente (anfitrión) | mesero
+  var _rolVista = 'cliente';  // perfil que abrió la contraseña: cliente (invitados) | anfitrion | mesero
   var _dj = false;              // sesión de DJ: solo ve el plano y el minuto a minuto (solo lectura)
-  var _cliente = null;          // sesión de solo ver (DJ o anfitrión): id del evento abierto por su contraseña
+  var _cliente = null;          // sesión de acceso por evento (DJ, invitados, anfitriones, meseros): id si es único evento
   var _permitidos = [];         // eventos a los que da acceso esa contraseña (como los capitanes: solo esos)
   var _saveTimer = null;
   var _cambiosPendientes = false;
@@ -409,7 +409,7 @@
   }
 
   function togglePlanner() {
-    if (_dj || _cliente) { _dj = false; _cliente = null; _rolVista = 'cliente'; _permitidos = []; _perfil = null; applyMode(); }
+    if (_dj || _cliente || _permitidos.length) { _dj = false; _cliente = null; _rolVista = 'cliente'; _permitidos = []; _perfil = null; applyMode(); }
     if (_isPlanner || _capitan) {
       if (!confirm(_isAdmin ? '¿Cerrar la sesión de Admin? Quedará en modo de solo lectura.' : _capitan ? '¿Cerrar la sesión de capitán? Quedará en modo de solo lectura.' : '¿Salir del modo planner? Quedará en modo de solo lectura.')) return;
       _isAdmin = false;
@@ -492,7 +492,7 @@
         '<img src="assets/logo-primavera.png" alt="Primavera Events Group">' +
         '<h1>Virtual Planner</h1>' +
         '<p class="acceso-sub">Primavera Events Group</p>' +
-        '<label class="form-label" for="acceso-clave">Contraseña de planner, capitán, DJ o anfitrión</label>' +
+        '<label class="form-label" for="acceso-clave">Contraseña de planner, capitán, DJ, anfitrión o invitado</label>' +
         '<div class="acceso-clave-wrap">' +
           '<input type="password" id="acceso-clave" class="form-input" autocomplete="current-password" required>' +
           '<button type="button" id="acceso-ver" title="Ver contraseña" aria-label="Ver contraseña"><i class="fa-solid fa-eye"></i></button>' +
@@ -527,7 +527,7 @@
         _isAdmin = false; _capitan = cap.nombre; _capitanPermitidos = [];
         _perfil = { nombre: cap.nombre, rol: 'Capitán / Coordinador', foto: cap.foto || fotoDeNombre(cap.nombre) };
       } else {
-        // Accesos por evento (data.accesos = [{ rol: 'dj' | 'cliente' | 'mesero' | 'capitan', nombre, clave }]):
+        // Accesos por evento (data.accesos = [{ rol: 'dj' | 'cliente' | 'anfitrion' | 'mesero' | 'capitan', nombre, clave }]):
         // LA CONTRASEÑA IDENTIFICA EL EVENTO, sin importar la URL.
         var sb = client();
         if (!sb || !pwd) { gate.querySelector('#acceso-error').textContent = 'Contraseña incorrecta.'; input.select(); return; }
@@ -558,19 +558,25 @@
             return;
           }
           _isAdmin = false;
-          _cliente = ev.id; _dj = acceso.rol === 'dj'; _rolVista = acceso.rol === 'mesero' ? 'mesero' : 'cliente'; _capitan = null; _capitanPermitidos = []; _isPlanner = false;
-          var nomAcc = acceso.nombre || (_dj && pwd === 'DJ' ? 'DJ Alfred' : _dj ? 'DJ' : _rolVista === 'mesero' ? 'Meseros' : 'Anfitriones');
-          _perfil = { nombre: nomAcc, rol: _dj ? 'DJ' : _rolVista === 'mesero' ? 'Meseros' : 'Anfitrión', foto: fotoDeNombre(nomAcc + (pwd === 'DJ' ? ' Alfred' : '')) };
+          _dj = acceso.rol === 'dj';
+          _rolVista = acceso.rol === 'mesero' ? 'mesero' : acceso.rol === 'anfitrion' ? 'anfitrion' : 'cliente';
+          _capitan = null; _capitanPermitidos = []; _isPlanner = false;
+          var nomAcc = _dj
+            ? (acceso.nombre || (pwd === 'DJ' ? 'DJ Alfred' : 'DJ'))
+            : _rolVista === 'mesero' ? (acceso.nombre || 'Meseros')
+            : _rolVista === 'anfitrion' ? (acceso.nombre || 'Anfitriones')
+            : (acceso.nombre && !/^anfitri/i.test(acceso.nombre) ? acceso.nombre : 'Invitados');
+          var rolEtq = _dj ? 'DJ' : _rolVista === 'mesero' ? 'Meseros' : _rolVista === 'anfitrion' ? 'Anfitriones' : 'Invitados';
+          _perfil = { nombre: nomAcc, rol: rolEtq, foto: fotoDeNombre(nomAcc + (pwd === 'DJ' ? ' Alfred' : '')) };
           _permitidos = lista.map(function (e) { return e.id; });
-      // Todos los perfiles entran primero a la lista de eventos a los que tienen acceso
-      _cliente = null;
-      history.replaceState(null, '', location.pathname);
-      applyMode();
-      _accesoListo = true;
-      gate.remove();
-      document.body.classList.remove('acceso-bloqueado');
-      toast((_dj ? 'Perfil DJ: ' : 'Bienvenida: ') + nomAcc + '.', 'success');
-      listo();
+          _cliente = lista.length === 1 ? ev.id : null;
+          history.replaceState(null, '', location.pathname);
+          applyMode();
+          _accesoListo = true;
+          gate.remove();
+          document.body.classList.remove('acceso-bloqueado');
+          toast((_dj ? 'Perfil DJ: ' : 'Bienvenida: ') + nomAcc + '.', 'success');
+          listo();
         });
         return;
       }
@@ -725,9 +731,10 @@
     toast(aviso || 'No se guardó: el plano regresó a como estaba guardado.', 'warning');
   }
 
-  function saveNow(autorizado) {
-    if (!_event || !_isPlanner || !client()) return;
-    if (autorizado !== true) autorizado = Date.now() < _autorizadoHasta; // setTimeout no manda argumentos; solo "true" o una autorización reciente
+  function saveNow(autorizado, desdeAnfitrion) {
+    var puedeAnfitrion = !!(desdeAnfitrion && (_rolVista === 'anfitrion' || _isPlanner));
+    if (!_event || (!_isPlanner && !puedeAnfitrion) || !client()) return;
+    if (autorizado !== true) autorizado = !desdeAnfitrion && Date.now() < _autorizadoHasta; // setTimeout no manda argumentos; solo "true" o una autorización reciente
     var ev = _event;
     // Un plano no se pierde: borrar mucho, vaciarlo o cambiarlo por otra plantilla requiere la contraseña de planner.
     // Sin ella no se guarda y el plano regresa a como estaba guardado.
@@ -742,17 +749,19 @@
           '<p>Para que un plano no se pierda, esto solo lo autoriza el planner. Si cancelas, el plano regresa a como estaba guardado.</p>',
           function (ok) {
             _pidiendoClave = false;
-            if (ok) resolver(saveNow(true));
+            if (ok) resolver(saveNow(true, desdeAnfitrion));
             else { regresarPlanoGuardado(); resolver('cancelado'); }
           });
       });
     }
     _cambiosPendientes = false;
-    syncMinuto(_event.data);
-    var b = _event.data.brief || {};
-    _event.nombre = b.festejados || b.cliente_nombre || _event.nombre || 'Evento sin nombre';
-    _event.fecha_evento = b.fecha_evento || null;
-    _event.venue_id = (_event.data.layout && _event.data.layout.venueId) || null;
+    if (!desdeAnfitrion) {
+      syncMinuto(_event.data);
+      var b = _event.data.brief || {};
+      _event.nombre = b.festejados || b.cliente_nombre || _event.nombre || 'Evento sin nombre';
+      _event.fecha_evento = b.fecha_evento || null;
+      _event.venue_id = (_event.data.layout && _event.data.layout.venueId) || null;
+    }
     saveLocalCopy();
     updateEventBar();
     // Solo se guarda si nadie más lo modificó desde que se abrió (si no, se sobrescribirían sus cambios)
@@ -787,6 +796,60 @@
         if (_event === ev) { setStatus('Guardado', 'ok'); _planoGuardado = JSON.parse(JSON.stringify(ev.data.layout || null)); }
         return 'ok';
       }
+    });
+  }
+
+  // Guardado de invitados por mesa desde el panel del anfitrión ("Llenar mis mesas").
+  // Parte siempre de _planoGuardado para no permitir crear, borrar ni mover mesas ni tocar nada del resto del evento.
+  function esMesaBanqueteLayout(e) {
+    if (!e || e.bg2d || !e.type) return false;
+    if (/^(table_periquera|lounge_set)/.test(e.type)) return false;
+    if (/^(table_cake|table_gifts|table_candy|table_shots|table_buffet|table_photographers)$/.test(e.type)) return false;
+    if (/^table_honor/.test(e.type)) return true;
+    return e.type === 'table_imperial' || /^table_/.test(e.type);
+  }
+  function guardarMesasAnfitrion(mapaCambios) {
+    if (!_event || !_planoGuardado || !(_rolVista === 'anfitrion' || _isPlanner) || !client()) {
+      return Promise.resolve('error');
+    }
+    var nuevoLayout = JSON.parse(JSON.stringify(_planoGuardado));
+    var els = Array.isArray(nuevoLayout.elements) ? nuevoLayout.elements : [];
+    els.forEach(function (el, idx) {
+      if (!esMesaBanqueteLayout(el)) return;
+      var clave = el.id || ('_idx_' + idx);
+      var cambio = mapaCambios && mapaCambios[clave];
+      if (!cambio) return;
+      var antesInv = (el.mesaConfig && Array.isArray(el.mesaConfig.invitados)) ? el.mesaConfig.invitados : [];
+      var limpia = (Array.isArray(cambio.invitados) ? cambio.invitados : []).map(function (g) {
+        var nom = String((g && g.nombre) || '').trim();
+        var pas = parseInt(g && g.pases, 10);
+        if (isNaN(pas) || pas < 1) pas = 1;
+        return { nombre: nom, pases: pas };
+      }).filter(function (g) { return g.nombre.length > 0; });
+      // Nunca sobrescribir una mesa con lista vacía encima de una que tenía invitados si el usuario no la vació a mano
+      if (antesInv.length > 0 && limpia.length === 0 && !cambio.vaciadaAMano) return;
+      if (!el.mesaConfig) el.mesaConfig = {};
+      el.mesaConfig.invitados = limpia;
+      // Criterio: con lista de invitados cada mesa lleva tantas sillas como personas
+      if (limpia.length > 0) {
+        el.chairs = limpia.reduce(function (s, g) { return s + g.pases; }, 0);
+      }
+    });
+    _event.data.layout = nuevoLayout;
+    _conflictoAvisado = false;
+    var p = saveNow(false, true);
+    if (!p) {
+      _event.data.layout = JSON.parse(JSON.stringify(_planoGuardado));
+      return Promise.resolve('error');
+    }
+    return p.then(function (r) {
+      if (r === 'ok') {
+        if (window.App && window.App.loadLayout) window.App.loadLayout(_event.data.layout);
+        _lastLayoutJson = window.App && window.App.getLayout ? JSON.stringify(window.App.getLayout()) : '';
+      } else if (r === 'conflicto' || r === 'error') {
+        _event.data.layout = JSON.parse(JSON.stringify(_planoGuardado));
+      }
+      return r;
     });
   }
 
@@ -873,9 +936,11 @@
   }
 
   // ── Contraseñas automáticas de cada evento (data.accesos) ──
-  // Anfitriones: XV + iniciales de la festejada (boda: iniciales de los novios) · Meseros: lo mismo + WT ·
+  // Invitados (rol 'cliente'): XV + iniciales de la festejada (boda: iniciales de los novios) ·
+  // Anfitriones (rol 'anfitrion'): base de invitados + AN (p. ej. XVM -> XVMAN) ·
+  // Meseros (rol 'mesero'): lo mismo + WT (p. ej. XVMWT) ·
   // DJ: la de su DJ (Alfred = DJ, Diego Corona = DJD). Solo se agregan las que faltan; nunca se cambian las que ya hay.
-  // Si la de anfitriones o meseros ya la usa otro evento, se le agrega el día del evento (p. ej. XVM12).
+  // Si la de invitados, anfitriones o meseros ya la usa otro evento, se le agrega el día del evento (p. ej. XVM12, XVM12AN, XVM12WT).
   var DJS_PEG = [{ re: /alfred|ar producciones/i, clave: 'DJ', nombre: 'DJ Alfred · AR Producciones de Lux' }, { re: /diego\s*corona/i, clave: 'DJD', nombre: 'DJ Diego Corona' }];
   function inicialesEvento(b) {
     var boda = /boda/i.test(b.tipo_evento || '');
@@ -888,7 +953,11 @@
   function accesosSugeridos(ev) {
     var d = ev.data || {}, b = d.brief || {}, out = [];
     var i = inicialesEvento(b), base = i.ini ? i.prefijo + i.ini : '';
-    if (base) { out.push({ rol: 'cliente', nombre: 'Anfitriones', clave: base }); out.push({ rol: 'mesero', nombre: 'Meseros', clave: base + 'WT' }); }
+    var accCliente = (Array.isArray(d.accesos) ? d.accesos : []).find(function (x) { return x && x.rol === 'cliente' && x.clave; });
+    var baseAnf = (accCliente && accCliente.clave) || base;
+    if (base) out.push({ rol: 'cliente', nombre: 'Invitados', clave: base });
+    if (baseAnf) out.push({ rol: 'anfitrion', nombre: 'Anfitriones', clave: baseAnf + 'AN' });
+    if (base) out.push({ rol: 'mesero', nombre: 'Meseros', clave: base + 'WT' });
     var dj = (d.proveedores || []).find(function (p) { return /(^|[^a-z])dj([^a-z]|$)/i.test(p.servicio || '') && p.nombre; });
     var conocido = dj && DJS_PEG.find(function (x) { return x.re.test(dj.nombre); });
     if (conocido) out.push({ rol: 'dj', nombre: conocido.nombre, clave: conocido.clave });
@@ -903,14 +972,25 @@
       var usadas = {};
       (res.data || []).forEach(function (r) { (r.accesos || []).forEach(function (a) { usadas[a.clave] = true; }); });
       var dia = ev.fecha_evento ? String(parseInt(ev.fecha_evento.slice(8, 10), 10)) : '';
+      var claveClienteResuelta = '', agregados = 0;
       faltan.forEach(function (a) {
-        if (a.rol !== 'dj' && usadas[a.clave]) a.clave = a.rol === 'mesero' ? a.clave.replace(/WT$/, '') + dia + 'WT' : a.clave + dia;
+        if (a.rol === 'anfitrion' && claveClienteResuelta) a.clave = claveClienteResuelta + 'AN';
+        if (a.rol !== 'dj' && usadas[a.clave]) {
+          a.clave = a.rol === 'mesero' ? a.clave.replace(/WT$/, '') + dia + 'WT'
+            : a.rol === 'anfitrion' ? a.clave.replace(/AN$/, '') + dia + 'AN'
+            : a.clave + dia;
+        }
         if (a.rol !== 'dj' && usadas[a.clave]) return; // aun así repetida: la escribe el planner
+        if (a.rol !== 'dj') usadas[a.clave] = true;
+        if (a.rol === 'cliente') claveClienteResuelta = a.clave;
         actuales.push(a);
+        agregados++;
       });
+      if (!agregados) return;
       ev.data.accesos = actuales;
       scheduleSave();
-      toast('Contraseñas del evento: ' + actuales.map(function (a) { return (a.rol === 'cliente' ? 'anfitriones' : a.rol === 'mesero' ? 'meseros' : 'DJ') + ' ' + a.clave; }).join(' · '), 'info');
+      var etqRol = { anfitrion: 'anfitriones', cliente: 'invitados', mesero: 'meseros', dj: 'DJ' };
+      toast('Contraseñas del evento: ' + actuales.map(function (a) { return (etqRol[a.rol] || a.rol) + ' ' + a.clave; }).join(' · '), 'info');
     });
   }
 
@@ -2888,8 +2968,12 @@
 
     pedirAcceso(function () {
       var id = eventIdFromUrl();
-      // Todos los perfiles ven primero la lista de eventos a los que tienen acceso; al elegir uno preguntamos qué desean hacer
       if (id) history.replaceState(null, '', location.pathname);
+      // Un solo evento en perfiles de acceso por evento (anfitrión, invitados, meseros, DJ): entra directo
+      if (_permitidos.length === 1) {
+        goToEvent(_permitidos[0], openEventWelcome);
+        return;
+      }
       openEventsModal();
     });
   }
@@ -2915,6 +2999,9 @@
     accesosSugeridos: accesosSugeridos,
     esDJ: function () { return _dj; },
     esCliente: function () { return !!_cliente; },
+    rolVista: function () { return _rolVista; },
+    esAnfitrion: function () { return _rolVista === 'anfitrion' && _permitidos.length > 0; },
+    guardarMesasAnfitrion: guardarMesasAnfitrion,
     pedirClavePlanner: pedirClavePlanner,
     capitanes: function () { return CAPITANES.map(function (c) { return c.nombre; }); },
     client: client,

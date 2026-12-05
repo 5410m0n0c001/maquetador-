@@ -43,8 +43,12 @@
     return e.type === 'table_imperial' || /^table_/.test(e.type);
   }
 
+  function esMesaPrincipal(e) {
+    return !!(e && (MESAS_PRINCIPALES.test(e.type || '') || (e.mesaConfig && parseInt(e.mesaConfig.mesaNum, 10) === 0)));
+  }
+
   function nombreMesa(e) {
-    if (MESAS_PRINCIPALES.test(e.type || '') || (e.mesaConfig && parseInt(e.mesaConfig.mesaNum, 10) === 0)) {
+    if (esMesaPrincipal(e)) {
       return 'Mesa principal';
     }
     var n = e.mesaConfig && parseInt(e.mesaConfig.mesaNum, 10);
@@ -52,7 +56,7 @@
   }
 
   function ordenMesa(e) {
-    if (MESAS_PRINCIPALES.test(e.type || '') || (e.mesaConfig && parseInt(e.mesaConfig.mesaNum, 10) === 0)) return -1;
+    if (esMesaPrincipal(e)) return -1;
     var n = e.mesaConfig && parseInt(e.mesaConfig.mesaNum, 10);
     return n > 0 ? n : 9999;
   }
@@ -368,10 +372,318 @@
     w.document.close();
   }
 
+  // ── Panel "Llenar mis mesas" para el perfil de anfitriones ──
+  // Un módulo (tarjeta) por mesa de banquete (Mesa principal primero, luego Mesa 1, 2, 3…).
+  // Trabaja sobre un borrador editable y guarda con brief.js (updated_at, sillas = personas,
+  // protección de 5+ eliminados con pedirClavePlanner y bloqueo de vaciado accidental).
+  var _anfModal = null;
+  var _anfDraft = [];
+  var _anfSucio = false;
+  var _anfGuardando = false;
+
+  function mesasBanqueteConClave() {
+    var ev = evento();
+    var els = (ev && ev.data && ev.data.layout && Array.isArray(ev.data.layout.elements))
+      ? ev.data.layout.elements : elementos();
+    var out = [];
+    els.forEach(function (e, idx) {
+      if (esMesaBanquete(e)) out.push({ el: e, clave: e.id || ('_idx_' + idx) });
+    });
+    out.sort(function (a, b) {
+      var oa = ordenMesa(a.el), ob = ordenMesa(b.el);
+      if (oa !== ob) return oa - ob;
+      return String(a.el.name || '').localeCompare(String(b.el.name || ''));
+    });
+    return out;
+  }
+
+  function cargarBorradorAnfitrion() {
+    _anfDraft = mesasBanqueteConClave().map(function (item) {
+      var saved = (item.el.mesaConfig && Array.isArray(item.el.mesaConfig.invitados)) ? item.el.mesaConfig.invitados : [];
+      var copia = saved.map(function (g) {
+        var p = parseInt(g && g.pases, 10);
+        return { nombre: String((g && g.nombre) || ''), pases: isNaN(p) || p < 1 ? 1 : p };
+      });
+      return {
+        clave: item.clave,
+        titulo: nombreMesa(item.el),
+        principal: esMesaPrincipal(item.el),
+        hadSaved: saved.length > 0,
+        vaciadaAMano: false,
+        invitados: copia
+      };
+    });
+  }
+
+  function contarMesaDraft(m) {
+    return (m.invitados || []).reduce(function (s, g) {
+      if (!String((g && g.nombre) || '').trim()) return s;
+      var p = parseInt(g.pases, 10);
+      return s + (isNaN(p) || p < 1 ? 1 : p);
+    }, 0);
+  }
+
+  function avisoMesaDraft(m, suma) {
+    if (m.principal) return null;
+    if (suma > 12) return { cls: 'anf-aviso anf-aviso-alto', icono: 'fa-triangle-exclamation', txt: 'Pasa de 12 personas (recomendado de 8 a 12 por mesa).' };
+    if (suma > 0 && suma < 8) return { cls: 'anf-aviso anf-aviso-bajo', icono: 'fa-triangle-exclamation', txt: 'Quedan menos de 8 personas (recomendado de 8 a 12 por mesa).' };
+    if (suma === 0) return { cls: 'anf-aviso anf-aviso-vacio', icono: 'fa-circle-info', txt: 'Sin invitados todavía (recomendado de 8 a 12 personas).' };
+    return null;
+  }
+
+  function resumenAnfHtml() {
+    var ev = evento();
+    var total = _anfDraft.reduce(function (s, m) { return s + contarMesaDraft(m); }, 0);
+    var confirmados = parseInt(((ev && ev.data && ev.data.brief) || {}).invitados, 10) || 0;
+    var texto = '<b>Invitados en mesas: ' + total + '</b>';
+    if (confirmados > 0) {
+      texto += ' · <b>Confirmados: ' + confirmados + '</b>';
+      var dif = total - confirmados;
+      if (dif === 0) texto += ' <span class="inv-ok">(cuadra exacto)</span>';
+      else texto += ' <span class="inv-aviso">(' + (dif > 0 ? 'sobran ' + dif : 'faltan ' + (-dif)) + ')</span>';
+    }
+    return texto;
+  }
+
+  function actualizarResumenAnf() {
+    if (!_anfModal || !_anfModal.isConnected) return;
+    var resEl = _anfModal.querySelector('#anf-resumen');
+    if (resEl) resEl.innerHTML = resumenAnfHtml();
+    actualizarEstadoGuardarAnf();
+  }
+
+  function actualizarEstadoGuardarAnf() {
+    if (!_anfModal || !_anfModal.isConnected) return;
+    var btn = _anfModal.querySelector('#anf-guardar');
+    if (btn) {
+      btn.disabled = _anfGuardando;
+      btn.innerHTML = _anfGuardando
+        ? '<i class="fa-solid fa-spinner fa-spin"></i> Guardando…'
+        : '<i class="fa-solid fa-floppy-disk"></i> ' + (_anfSucio ? 'Guardar cambios' : 'Guardar');
+    }
+    var badge = _anfModal.querySelector('#anf-estado-sucio');
+    if (badge) badge.classList.toggle('hidden', !_anfSucio || _anfGuardando);
+  }
+
+  function actualizarCabezaTarjetaAnf(card, m) {
+    var suma = contarMesaDraft(m);
+    var cnt = card.querySelector('.anf-contador');
+    if (cnt) cnt.textContent = suma + (suma === 1 ? ' persona' : ' personas');
+    var avWrap = card.querySelector('.anf-aviso-wrap');
+    if (avWrap) {
+      var av = avisoMesaDraft(m, suma);
+      avWrap.innerHTML = av ? '<div class="' + av.cls + '"><i class="fa-solid ' + av.icono + '"></i> ' + esc(av.txt) + '</div>' : '';
+    }
+  }
+
+  function filasTarjetaAnfHtml(m, mIdx) {
+    if (!m.invitados.length) {
+      return '<p class="inv-vacia">Sin personas registradas en esta mesa.</p>';
+    }
+    return '<div class="anf-col-head"><span>Nombre o familia</span><span>Lugares</span><span></span></div>' +
+      m.invitados.map(function (g, rIdx) {
+        var p = parseInt(g.pases, 10);
+        if (isNaN(p) || p < 1) p = 1;
+        return '<div class="anf-fila" data-m="' + mIdx + '" data-r="' + rIdx + '">' +
+          '<input type="text" class="form-input anf-nombre" data-k="nombre" placeholder="Nombre o familia" value="' + esc(g.nombre) + '">' +
+          '<input type="number" inputmode="numeric" class="form-input inv-pases anf-pases" data-k="pases" min="1" max="50" aria-label="Lugares" title="Número de personas" value="' + p + '">' +
+          '<button type="button" class="btn-icon-sm anf-quitar" title="Quitar persona" aria-label="Quitar persona"><i class="fa-solid fa-xmark"></i></button>' +
+        '</div>';
+      }).join('');
+  }
+
+  function enlazarTarjetaAnf(card, mIdx) {
+    var m = _anfDraft[mIdx];
+    if (!m) return;
+    Array.prototype.forEach.call(card.querySelectorAll('.anf-fila'), function (fila) {
+      var rIdx = parseInt(fila.getAttribute('data-r'), 10);
+      var g = m.invitados[rIdx];
+      if (!g) return;
+      var nomEl = fila.querySelector('[data-k="nombre"]');
+      var pasEl = fila.querySelector('[data-k="pases"]');
+      var delEl = fila.querySelector('.anf-quitar');
+      if (nomEl) {
+        nomEl.oninput = function () {
+          g.nombre = nomEl.value;
+          _anfSucio = true;
+          if (m.hadSaved && contarMesaDraft(m) === 0) m.vaciadaAMano = true;
+          actualizarCabezaTarjetaAnf(card, m);
+          actualizarResumenAnf();
+        };
+        nomEl.onkeydown = function (e) {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            if (rIdx === m.invitados.length - 1) {
+              agregarFilaAnf(card, mIdx);
+            } else {
+              var sig = card.querySelector('.anf-fila[data-r="' + (rIdx + 1) + '"] [data-k="nombre"]');
+              if (sig) sig.focus();
+            }
+          }
+        };
+      }
+      if (pasEl) {
+        var aplicarPases = function (normalizarInput) {
+          var v = parseInt(pasEl.value, 10);
+          if (isNaN(v) || v < 1) {
+            if (normalizarInput) { v = 1; pasEl.value = 1; }
+            else return;
+          }
+          if (v > 50) { v = 50; if (normalizarInput) pasEl.value = 50; }
+          g.pases = v;
+          _anfSucio = true;
+          actualizarCabezaTarjetaAnf(card, m);
+          actualizarResumenAnf();
+        };
+        pasEl.oninput = function () { aplicarPases(false); };
+        pasEl.onchange = function () { aplicarPases(true); };
+      }
+      if (delEl) {
+        delEl.onclick = function () {
+          m.invitados.splice(rIdx, 1);
+          _anfSucio = true;
+          if (m.hadSaved && contarMesaDraft(m) === 0) m.vaciadaAMano = true;
+          repintarTarjetaAnf(card, mIdx);
+          actualizarResumenAnf();
+        };
+      }
+    });
+    var addBtn = card.querySelector('.anf-add-btn');
+    if (addBtn) {
+      addBtn.onclick = function () { agregarFilaAnf(card, mIdx); };
+    }
+  }
+
+  function repintarTarjetaAnf(card, mIdx) {
+    var m = _anfDraft[mIdx];
+    if (!m) return;
+    var filasWrap = card.querySelector('.anf-filas');
+    if (filasWrap) filasWrap.innerHTML = filasTarjetaAnfHtml(m, mIdx);
+    actualizarCabezaTarjetaAnf(card, m);
+    enlazarTarjetaAnf(card, mIdx);
+  }
+
+  function agregarFilaAnf(card, mIdx) {
+    var m = _anfDraft[mIdx];
+    if (!m) return;
+    m.invitados.push({ nombre: '', pases: 1 });
+    _anfSucio = true;
+    repintarTarjetaAnf(card, mIdx);
+    actualizarResumenAnf();
+    var nueva = card.querySelector('.anf-fila[data-r="' + (m.invitados.length - 1) + '"] [data-k="nombre"]');
+    if (nueva) { nueva.focus(); nueva.scrollIntoView({ block: 'nearest' }); }
+  }
+
+  function guardarAnfitrion() {
+    if (_anfGuardando) return;
+    if (!PE() || !PE().guardarMesasAnfitrion) {
+      toast('No está disponible el guardado de mesas.', 'error');
+      return;
+    }
+    var mapa = {};
+    _anfDraft.forEach(function (m) {
+      var limpia = m.invitados.map(function (g) {
+        var p = parseInt(g.pases, 10);
+        return { nombre: String(g.nombre || '').trim(), pases: isNaN(p) || p < 1 ? 1 : p };
+      }).filter(function (g) { return g.nombre.length > 0; });
+      mapa[m.clave] = {
+        invitados: limpia,
+        vaciadaAMano: !!m.vaciadaAMano
+      };
+    });
+    _anfGuardando = true;
+    actualizarEstadoGuardarAnf();
+    PE().guardarMesasAnfitrion(mapa).then(function (r) {
+      _anfGuardando = false;
+      if (r === 'ok') {
+        _anfSucio = false;
+        cargarBorradorAnfitrion();
+        pintarAnfitrion();
+        toast('Mesas guardadas.', 'success');
+      } else if (r === 'cancelado' || r === 'bloqueado') {
+        _anfSucio = false;
+        cargarBorradorAnfitrion();
+        pintarAnfitrion();
+      } else if (r === 'error') {
+        actualizarEstadoGuardarAnf();
+        toast('No se pudo guardar (sin conexión). Intenta de nuevo.', 'error');
+      } else {
+        actualizarEstadoGuardarAnf();
+      }
+    });
+  }
+
+  function cerrarAnfitrion() {
+    if (_anfGuardando) return;
+    if (_anfSucio && !confirm('Tienes cambios sin guardar. ¿Salir sin guardar?')) return;
+    _anfSucio = false;
+    if (_anfModal) _anfModal.remove();
+  }
+
+  function pintarAnfitrion() {
+    if (!_anfModal || !_anfModal.isConnected) return;
+    var scrollPos = _anfModal.querySelector('.anf-lista') ? _anfModal.querySelector('.anf-lista').scrollTop : 0;
+    var ev = evento();
+    var tarjetasHtml = _anfDraft.map(function (m, mIdx) {
+      var suma = contarMesaDraft(m);
+      var av = avisoMesaDraft(m, suma);
+      return '<section class="inv-mesa anf-mesa' + (m.principal ? ' anf-principal' : '') + '" data-anf-mesa="' + mIdx + '">' +
+        '<div class="inv-mesa-head">' +
+          '<h4>' + esc(m.titulo) + ' <span class="anf-contador">' + suma + (suma === 1 ? ' persona' : ' personas') + '</span></h4>' +
+        '</div>' +
+        '<div class="anf-aviso-wrap">' + (av ? '<div class="' + av.cls + '"><i class="fa-solid ' + av.icono + '"></i> ' + esc(av.txt) + '</div>' : '') + '</div>' +
+        '<div class="inv-filas anf-filas">' + filasTarjetaAnfHtml(m, mIdx) + '</div>' +
+        '<button type="button" class="event-btn anf-add-btn"><i class="fa-solid fa-user-plus"></i> Agregar persona</button>' +
+      '</section>';
+    }).join('');
+
+    _anfModal.innerHTML = '<div class="venue-picker inv-modal anf-modal">' +
+      '<div class="venue-picker-head">' +
+        '<h2><i class="fa-solid fa-users"></i> Llenar mis mesas · ' + esc(ev ? ev.nombre : '') + '</h2>' +
+        '<button type="button" class="venue-picker-close" title="Cerrar"><i class="fa-solid fa-xmark"></i></button>' +
+      '</div>' +
+      '<div class="anf-barra-top">' +
+        '<div class="anf-resumen-wrap">' +
+          '<div class="anf-resumen" id="anf-resumen">' + resumenAnfHtml() + '</div>' +
+          '<span class="anf-sucio' + (_anfSucio ? '' : ' hidden') + '" id="anf-estado-sucio">Cambios sin guardar</span>' +
+        '</div>' +
+        (_anfDraft.length ? '<button type="button" class="event-btn active anf-btn-guardar" id="anf-guardar"><i class="fa-solid fa-floppy-disk"></i> ' + (_anfSucio ? 'Guardar cambios' : 'Guardar') + '</button>' : '') +
+      '</div>' +
+      '<p class="staff-como anf-ayuda"><i class="fa-solid fa-circle-info"></i> Anota en cada mesa el nombre (o familia) y cuántos lugares ocupa. Al guardar se actualizan las sillas de cada mesa en el plano.</p>' +
+      (!_anfDraft.length
+        ? '<p class="vale-vacio">Este evento aún no tiene mesas de banquete en el plano. Pide a tu planner que las agregue.</p>'
+        : '<div class="anf-lista">' + tarjetasHtml + '</div>') +
+    '</div>';
+
+    var listaEl = _anfModal.querySelector('.anf-lista');
+    if (listaEl && scrollPos) listaEl.scrollTop = scrollPos;
+    _anfModal.querySelector('.venue-picker-close').onclick = cerrarAnfitrion;
+    var btnGuardar = _anfModal.querySelector('#anf-guardar');
+    if (btnGuardar) btnGuardar.onclick = guardarAnfitrion;
+    Array.prototype.forEach.call(_anfModal.querySelectorAll('[data-anf-mesa]'), function (card) {
+      var mIdx = parseInt(card.getAttribute('data-anf-mesa'), 10);
+      enlazarTarjetaAnf(card, mIdx);
+    });
+  }
+
+  function abrirAnfitrion() {
+    if (!evento()) { toast('Abre un evento primero.', 'warning'); return; }
+    _anfSucio = false;
+    _anfGuardando = false;
+    cargarBorradorAnfitrion();
+    if (!_anfModal) {
+      _anfModal = document.createElement('div');
+      _anfModal.className = 'venue-picker-overlay inv-overlay anf-overlay';
+      _anfModal.addEventListener('click', function (e) { if (e.target === _anfModal) cerrarAnfitrion(); });
+    }
+    document.body.appendChild(_anfModal);
+    pintarAnfitrion();
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     var btn = document.getElementById('btn-invitados');
     if (btn) btn.onclick = abrir;
   });
 
-  window.PEGInvitados = { abrir: abrir, imprimir: imprimir, tieneInvitados: tieneInvitados };
+  window.PEGInvitados = { abrir: abrir, abrirAnfitrion: abrirAnfitrion, imprimir: imprimir, tieneInvitados: tieneInvitados };
 })();

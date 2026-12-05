@@ -167,9 +167,10 @@
     var m = document.createElement('div');
     m.className = 'venue-picker-overlay';
     m.innerHTML = '<div class="venue-picker dj-minuto">' +
-      '<div class="venue-picker-head"><h2>' + (_rol === 'cliente' ? 'Croquis, invitados y minuto a minuto' : _rol === 'mesero' ? 'Mesas, montaje, menú y minuto a minuto' : 'Croquis y minuto a minuto') + '</h2><button class="venue-picker-close" title="Cerrar"><i class="fa-solid fa-xmark"></i></button></div>' +
+      '<div class="venue-picker-head"><h2>' + (_rol === 'anfitrion' ? 'Croquis, invitados y minuto a minuto' : _rol === 'mesero' ? 'Mesas, montaje, menú y minuto a minuto' : 'Croquis y minuto a minuto') + '</h2><button class="venue-picker-close" title="Cerrar"><i class="fa-solid fa-xmark"></i></button></div>' +
+      (_rol === 'anfitrion' ? pendientesAnfitrionHtml() : '') +
       '<div class="dj-croquis">' + croquisSVG(860, 620) + '</div>' +
-      (_rol === 'cliente' ? pendientesAnfitrionHtml() + invitadosHtml() : '') +
+      (_rol === 'anfitrion' ? invitadosHtml() : '') +
       (_rol === 'mesero' ? montajeMeserosHtml() + menuMeserosHtml() + invitadosHtml().replace('Invitados por mesa', 'Acomodo de las mesas') : '') +
       '<p>' + esc((evento() || {}).nombre || '') + '. En rosa, los momentos en que el DJ pone o acompaña la música.</p>' +
       '<table class="dj-tabla"><thead><tr><th>Inicia</th><th>Termina</th><th>Actividad</th><th>Responsable</th></tr></thead><tbody>' +
@@ -264,7 +265,7 @@
     if (pc && !yaCompleta) setTimeout(function () { pc.click(); }, 50);
   }
 
-  // ── Perfiles de solo ver (DJ y cliente): dos opciones, plano 3D en pantalla completa o minuto a minuto ──
+  // ── Perfiles por acceso (DJ, meseros, invitados, anfitriones) ──
   var _rol = 'dj';
   function avatarPerfil(cls) {
     var p = PE() && PE().perfil ? PE().perfil() : null;
@@ -275,14 +276,20 @@
     var ev = evento();
     if (!ev) return;
     var p = PE() && PE().perfil ? PE().perfil() : null;
+    var sub = _rol === 'dj'
+      ? (p && p.nombre ? esc(p.nombre) : 'Perfil DJ') + ' · solo ver. ¿Qué quieres ver?'
+      : _rol === 'mesero' ? 'Perfil meseros · solo ver. ¿Qué quieres ver?'
+      : _rol === 'anfitrion' ? (p && p.nombre ? esc(p.nombre) : 'Anfitriones') + ' · ¿Qué quieres hacer?'
+      : 'Invitados · solo ver. ¿Qué quieres ver?';
     var m = document.createElement('div');
     m.className = 'venue-picker-overlay';
     m.innerHTML = '<div class="venue-picker" style="max-width:560px">' +
       '<div class="venue-picker-head"><div class="perfil-head">' + avatarPerfil('md') + '<h2>' + esc(ev.nombre) + '</h2></div></div>' +
-      '<p>' + (_rol === 'dj' ? (p && p.nombre ? esc(p.nombre) : 'Perfil DJ') : _rol === 'mesero' ? 'Perfil meseros' : 'Bienvenida') + ' · solo ver. ¿Qué quieres ver?</p>' +
+      '<p>' + sub + '</p>' +
       '<div class="venue-grid">' +
         '<button class="venue-card" data-ver="plano"><i class="fa-solid fa-cube"></i><strong>Plano en 3D</strong><span>En pantalla completa. Gíralo y acércate con los dedos o el mouse.</span></button>' +
-        '<button class="venue-card" data-ver="minuto"><i class="fa-solid fa-clock"></i><strong>Minuto a minuto</strong><span>' + (_rol === 'mesero' ? 'Mesas, montaje, menú y horarios del evento.' : 'Horarios del evento.') + '</span></button>' +
+        '<button class="venue-card" data-ver="minuto"><i class="fa-solid fa-clock"></i><strong>Minuto a minuto</strong><span>' + (_rol === 'mesero' ? 'Mesas, montaje, menú y horarios del evento.' : _rol === 'anfitrion' ? 'Pendientes, croquis, invitados por mesa y horarios del evento.' : 'Croquis y horarios del evento.') + '</span></button>' +
+        (_rol === 'anfitrion' ? '<button class="venue-card" data-ver="mesas"><i class="fa-solid fa-users"></i><strong>Llenar mis mesas</strong><span>Agrega o edita los invitados de cada mesa de tu evento.</span></button>' : '') +
         '<button class="venue-card venue-card-empty" data-ver="inicio"><i class="fa-solid fa-house"></i><strong>Mis eventos</strong><span>Volver al inicio para cambiar de evento.</span></button>' +
       '</div></div>';
     document.body.appendChild(m);
@@ -291,7 +298,9 @@
         var v = b.getAttribute('data-ver');
         m.remove();
         if (v === 'inicio') { if (PE() && PE().irAlInicio) PE().irAlInicio(); return; }
-        if (v === 'plano') verPlano3D(); else verMinuto();
+        if (v === 'plano') verPlano3D();
+        else if (v === 'mesas') { if (window.PEGInvitados && window.PEGInvitados.abrirAnfitrion) window.PEGInvitados.abrirAnfitrion(); }
+        else verMinuto();
       };
     });
   }
@@ -300,17 +309,22 @@
     var p = PE() && PE().perfil ? PE().perfil() : null;
     var vieja = document.getElementById('dj-barra');
     if (vieja) vieja.remove();
+    var icono = _rol === 'dj' ? 'fa-headphones' : _rol === 'mesero' ? 'fa-bell-concierge' : _rol === 'anfitrion' ? 'fa-champagne-glasses' : 'fa-eye';
+    var titulo = _rol === 'dj' ? esc((p && p.nombre) || 'Perfil DJ') : _rol === 'mesero' ? 'Meseros · solo ver' : _rol === 'anfitrion' ? 'Anfitriones' : 'Invitados · solo ver';
     var barra = document.createElement('div');
     barra.id = 'dj-barra';
     barra.innerHTML =
-      '<span class="dj-titulo">' + (avatarPerfil('sm') || '<i class="fa-solid ' + (_rol === 'dj' ? 'fa-headphones' : _rol === 'mesero' ? 'fa-bell-concierge' : 'fa-eye') + '"></i>') + ' ' + (_rol === 'dj' ? esc((p && p.nombre) || 'Perfil DJ') : _rol === 'mesero' ? 'Meseros · solo ver' : 'Solo ver') + '</span>' +
+      '<span class="dj-titulo">' + (avatarPerfil('sm') || '<i class="fa-solid ' + icono + '"></i>') + ' ' + titulo + '</span>' +
       '<button type="button" class="event-btn" id="dj-inicio"><i class="fa-solid fa-house"></i> Inicio</button>' +
       '<button type="button" class="event-btn" id="dj-plano"><i class="fa-solid fa-cube"></i> Plano en 3D</button>' +
-      '<button type="button" class="event-btn" id="dj-minuto"><i class="fa-solid fa-clock"></i> Minuto a minuto</button>';
+      '<button type="button" class="event-btn" id="dj-minuto"><i class="fa-solid fa-clock"></i> Minuto a minuto</button>' +
+      (_rol === 'anfitrion' ? '<button type="button" class="event-btn active" id="dj-mesas"><i class="fa-solid fa-users"></i> Llenar mis mesas</button>' : '');
     document.body.appendChild(barra);
     barra.querySelector('#dj-inicio').onclick = function () { if (PE() && PE().irAlInicio) PE().irAlInicio(); };
     barra.querySelector('#dj-plano').onclick = function () { if (evento()) verPlano3D(); };
     barra.querySelector('#dj-minuto').onclick = function () { if (evento()) verMinuto(); };
+    var btnMesas = barra.querySelector('#dj-mesas');
+    if (btnMesas) btnMesas.onclick = function () { if (evento() && window.PEGInvitados && window.PEGInvitados.abrirAnfitrion) window.PEGInvitados.abrirAnfitrion(); };
   }
 
   window.PEGDJ = { activar: activar, elegir: elegir, verPlano3D: verPlano3D, verMinuto: verMinuto, imprimir: imprimir, nombreDJ: nombreDJ };

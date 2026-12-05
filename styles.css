@@ -2592,6 +2592,54 @@ a.event-btn { text-decoration: none; }
   .inv-fila .inv-mover { grid-column: 1 / -1; }
 }
 
+/* ── Panel "Llenar mis mesas" (perfil anfitriones, optimizado para celular) ── */
+.anf-modal { display: flex; flex-direction: column; max-height: calc(100dvh - 24px); overflow: hidden; }
+.anf-barra-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 10px 12px; margin: 6px 0 8px; border-radius: 12px;
+  border: 1px solid rgba(201, 169, 110, 0.35); background: rgba(201, 169, 110, 0.1);
+}
+.anf-resumen-wrap { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.anf-resumen { font-size: 13.5px; color: #f8f4ef; line-height: 1.35; }
+.anf-sucio { font-size: 11px; color: #fde68a; font-weight: 600; }
+.anf-sucio.hidden { display: none; }
+.anf-ayuda { margin: 0 0 10px !important; font-size: 12px !important; }
+.anf-lista {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px;
+  overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 2px 2px 12px; flex: 1 1 auto; min-height: 0;
+}
+.anf-mesa { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+.anf-mesa.anf-principal { border-color: rgba(246, 92, 122, 0.5) !important; }
+.anf-aviso-wrap:empty { display: none; }
+.anf-aviso {
+  display: flex; align-items: flex-start; gap: 6px; padding: 6px 9px; border-radius: 8px;
+  font-size: 11.5px; line-height: 1.35;
+}
+.anf-aviso-bajo { background: rgba(251, 191, 36, 0.14); border: 1px solid rgba(251, 191, 36, 0.45); color: #fde68a; }
+.anf-aviso-alto { background: rgba(246, 92, 122, 0.18); border: 1px solid rgba(246, 92, 122, 0.55); color: #fecdd3; }
+.anf-aviso-vacio { background: rgba(148, 163, 184, 0.12); border: 1px solid rgba(148, 163, 184, 0.3); color: #cbd5e1; }
+.anf-col-head {
+  display: grid; grid-template-columns: 1fr 68px 36px; gap: 6px;
+  font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: #C9A96E; padding: 0 2px;
+}
+.anf-col-head span:nth-child(2) { text-align: center; }
+.anf-fila { display: grid; grid-template-columns: 1fr 68px 36px; gap: 6px; align-items: center; }
+.anf-fila .form-input { min-height: 38px; font-size: 14px; }
+.anf-quitar { width: 36px; height: 38px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.anf-add-btn { width: 100%; justify-content: center; margin-top: auto; min-height: 38px; }
+@media (max-width: 700px) {
+  .venue-picker.anf-modal { width: calc(100vw - 12px); max-height: calc(100dvh - 12px); padding: 12px 10px; border-radius: 16px; }
+  .anf-modal .venue-picker-head h2 { font-size: 16px; }
+  .anf-barra-top { padding: 8px 10px; gap: 8px; }
+  .anf-resumen { font-size: 12.5px; }
+  .anf-btn-guardar { width: 100%; justify-content: center; min-height: 40px; font-size: 13.5px; }
+  .anf-lista { grid-template-columns: 1fr; gap: 10px; }
+  .anf-col-head, .anf-fila { grid-template-columns: 1fr 62px 38px; gap: 6px; }
+  .anf-fila .form-input { min-height: 42px; font-size: 16px; padding: 8px 10px; }
+  .anf-quitar { width: 38px; height: 42px; }
+  .anf-add-btn { min-height: 42px; font-size: 13.5px; }
+}
+
 /* ============================================================
    PERFILES (avatares) Y TEMA LAMINADO SEMITRASLÚCIDO GLOBAL
    Estético únicamente: fondos fotográficos + placas traslúcidas
