@@ -19,7 +19,7 @@
     { n: 1, titulo: 'Surtido', quien: 'Quién lo surte (Bodega)', k: 'surte' },
     { n: 2, titulo: 'Carga / traslado', quien: 'Chofer', k: 'chofer' },
     { n: 3, titulo: 'Recepción', quien: 'Quién recibe en locación', k: 'recibeLocacion' },
-    { n: 4, titulo: 'Entrega de vuelta', quien: 'Entrega a bodega con chofer', k: 'entregaVuelta' },
+    { n: 4, titulo: 'Entrega de vuelta', quien: 'El chofer regresa solo o con quién', k: 'entregaVuelta' },
     { n: 5, titulo: 'Regreso', quien: 'Recibe en bodega', k: 'recibeBodega' }
   ];
 
@@ -39,7 +39,8 @@
       surte: r.surte != null ? r.surte : bodegaSt,
       chofer: r.chofer != null ? r.chofer : choferSt,
       recibeLocacion: r.recibeLocacion != null ? r.recibeLocacion : coordCap,
-      entregaVuelta: r.entregaVuelta != null ? r.entregaVuelta : coordCap,
+      // El chofer entrega de vuelta; aquí solo se anota si regresa solo o con quién (no se prellena)
+      entregaVuelta: r.entregaVuelta != null ? r.entregaVuelta : '',
       recibeBodega: r.recibeBodega != null ? r.recibeBodega : bodegaSt
     };
   }
@@ -442,7 +443,7 @@
             '<label class="vale-campo"><span>Quién lo surte (Bodega)</span><input class="form-input" data-vresp="surte" placeholder="Nombre en bodega" value="' + esc(r.surte) + '"' + disR + '></label>' +
             '<label class="vale-campo"><span>Chofer que traslada</span><input class="form-input" data-vresp="chofer" placeholder="Nombre del chofer" value="' + esc(r.chofer) + '"' + disR + '></label>' +
             '<label class="vale-campo"><span>Quién lo recibe en locación</span><input class="form-input" data-vresp="recibeLocacion" placeholder="Coordinador / Capitán" value="' + esc(r.recibeLocacion) + '"' + disR + '></label>' +
-            '<label class="vale-campo"><span>Quién lo entrega de vuelta a bodega (con el chofer)</span><input class="form-input" data-vresp="entregaVuelta" placeholder="Coordinador / Capitán" value="' + esc(r.entregaVuelta) + '"' + disR + '></label>' +
+            '<label class="vale-campo"><span>El chofer regresa a bodega: ¿solo o con quién?</span><input class="form-input" data-vresp="entregaVuelta" placeholder="Solo / con …" value="' + esc(r.entregaVuelta) + '"' + disR + '></label>' +
           '</div>';
         })() +
       '</section>' +
@@ -708,7 +709,7 @@
         '<div><b>Quién lo surte (Bodega)</b>' + esc(resp.surte || '__________________') + '</div>' +
         '<div><b>Chofer que traslada</b>' + esc(resp.chofer || '__________________') + '</div>' +
         '<div><b>Quién lo recibe en locación</b>' + esc(resp.recibeLocacion || '__________________') + '</div>' +
-        '<div><b>Quién entrega de vuelta a bodega (con el chofer)</b>' + esc(resp.entregaVuelta || '__________________') + '</div></section>' +
+        '<div><b>El chofer regresa a bodega: ¿solo o con quién?</b>' + esc(resp.entregaVuelta || '__________________') + '</div></section>' +
       '<div class="inst"><b>Cómo se usa:</b> la columna Solicitado viene del vale de salida. Cada persona cuenta en su columna y anota la cantidad que recibe. Si su número no coincide con el de la columna anterior, lo anota en Observaciones antes de firmar. ' +
         'Al regresar a bodega se marca la condición: <b>B</b> bien · <b>D</b> dañado · <b>F</b> faltante.</div>' +
       '<table><thead><tr><th>#</th><th>Solicitado</th><th class="izq">Artículo</th>' +
