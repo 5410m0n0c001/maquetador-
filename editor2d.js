@@ -404,7 +404,7 @@ window.Editor2D = (function () {
     } else if (shape === 'circle') {
       var r = pw / 2;
       // Periquera rectangular (forma: 'rectangular'): se dibuja como rectángulo de w × h
-      var periRect = /^table_periquera/.test(elem.type) && elem.forma === 'rectangular';
+      var periRect = /^table_periquera/.test(elem.type) && (elem.forma === 'rectangular' || elem.forma === 'cuadrada');
       var circ = periRect ? svgEl('rect', {
         x: px - pw / 2, y: py - ph / 2, width: pw, height: ph, rx: mToPx(0.04),
         fill: color,

@@ -2645,7 +2645,7 @@ window.Visualizer3D = (function () {
       // Small round top
       var perTopMat = new THREE.MeshStandardMaterial({ color: colorNum, roughness: 0.4 });
       // Periquera rectangular (forma: 'rectangular'): cubierta de w × h
-      var perTop = new THREE.Mesh(elem.forma === 'rectangular' ? new THREE.BoxGeometry(w, 0.04, h) : new THREE.CylinderGeometry(w / 2, w / 2, 0.04, 24), perTopMat);
+      var perTop = new THREE.Mesh((elem.forma === 'rectangular' || elem.forma === 'cuadrada') ? new THREE.BoxGeometry(w, 0.04, h) : new THREE.CylinderGeometry(w / 2, w / 2, 0.04, 24), perTopMat);
       perTop.position.y = 1.12;
       perTop.castShadow = true;
       group.add(perTop);

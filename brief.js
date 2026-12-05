@@ -1368,8 +1368,9 @@
         valeItems.forEach(function (vi) {
           if (vi.cant === '' || vi.cant == null) { reqPorConfirmar++; return; }
           var k = normNombre(vi.nombre);
-          if (calcMap[k] !== undefined && calcMap[k] !== '' && parseInt(calcMap[k], 10) !== parseInt(vi.cant, 10)) {
-            reqDesfasadasDet.push(vi.nombre + ' (req: ' + vi.cant + ' vs plano: ' + calcMap[k] + ')');
+          // El vale es lo contado físicamente: si trae de más, sobran (no es incongruencia); solo se avisa si faltan
+          if (calcMap[k] !== undefined && calcMap[k] !== '' && parseInt(calcMap[k], 10) > parseInt(vi.cant, 10)) {
+            reqDesfasadasDet.push(vi.nombre + ': en el vale hay ' + vi.cant + ' y el plano ocupa ' + calcMap[k] + ' (faltan ' + (parseInt(calcMap[k], 10) - parseInt(vi.cant, 10)) + ')');
           }
         });
       }
@@ -1500,7 +1501,10 @@
       if (meserosSinMesas.length > 0 && mesasNumeradas.length > 0) {
         staffFaltantes.push(meserosSinMesas.length + ' mesero(s) sin mesas asignadas: ' + meserosSinMesas.map(function (m) { return String(m.nombre).trim(); }).join(', '));
       }
-      if (st.length > 0 && !(d.coordinacion && d.coordinacion.briefEquipo && d.coordinacion.briefEquipo.hecho)) {
+      // El avance de Coordinación cuenta a partir de que inicia el evento (antes no es pendiente)
+      var inicioEv = fechaStr ? new Date(fechaStr + 'T' + (/^\d{1,2}:\d{2}/.test(b.hora_inicio || '') ? ('0' + b.hora_inicio).slice(-5) : '00:00') + ':00') : null;
+      var yaInicio = inicioEv && !isNaN(inicioEv) && Date.now() >= inicioEv.getTime();
+      if (yaInicio && st.length > 0 && !(d.coordinacion && d.coordinacion.briefEquipo && d.coordinacion.briefEquipo.hecho)) {
         staffFaltantes.push('Brief con el equipo aún no marcado en Coordinación');
       }
     }
@@ -1839,7 +1843,7 @@
               '<h4><i class="fa-solid fa-user-tie"></i> Personal / Staff (' + (d.staff.completo ? 'Completo' : 'Pendiente') + ')</h4>' +
               '<p class="exec-det-meta">' +
                 (d.staff.capNombres.length ? '<b>Capitán / Coord.:</b> ' + esc(d.staff.capNombres.join(', ')) + '<br>' : '<b>Capitán / Coord.:</b> Sin asignar<br>') +
-                '<b>Meseros:</b> ' + d.staff.meseros + ' de ' + d.staff.sugeridos + ' sugeridos' +
+                '<b>Meseros:</b> ' + (d.staff.meseros >= d.staff.sugeridos ? d.staff.meseros + ' asignados' : d.staff.meseros + ' de ' + d.staff.sugeridos + ' sugeridos') +
               '</p>' +
               (d.staff.faltantes.length
                 ? '<ul>' + d.staff.faltantes.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'
