@@ -2592,7 +2592,7 @@ a.event-btn { text-decoration: none; }
   .inv-fila .inv-mover { grid-column: 1 / -1; }
 }
 
-/* ── Panel "Llenar mis mesas" (perfil anfitriones, optimizado para celular) ── */
+/* ── Panel "Asignar invitados" (perfil anfitriones, optimizado para celular) ── */
 .anf-modal { display: flex; flex-direction: column; max-height: calc(100dvh - 24px); overflow: hidden; }
 .anf-barra-top {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;

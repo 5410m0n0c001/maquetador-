@@ -372,7 +372,7 @@
     w.document.close();
   }
 
-  // ── Panel "Llenar mis mesas" para el perfil de anfitriones ──
+  // ── Panel "Asignar invitados" para el perfil de anfitriones ──
   // Un módulo (tarjeta) por mesa de banquete (Mesa principal primero, luego Mesa 1, 2, 3…).
   // Trabaja sobre un borrador editable y guarda con brief.js (updated_at, sillas = personas,
   // protección de 5+ eliminados con pedirClavePlanner y bloqueo de vaciado accidental).
@@ -639,7 +639,7 @@
 
     _anfModal.innerHTML = '<div class="venue-picker inv-modal anf-modal">' +
       '<div class="venue-picker-head">' +
-        '<h2><i class="fa-solid fa-users"></i> Llenar mis mesas · ' + esc(ev ? ev.nombre : '') + '</h2>' +
+        '<h2><i class="fa-solid fa-users"></i> Asignar invitados · ' + esc(ev ? ev.nombre : '') + '</h2>' +
         '<button type="button" class="venue-picker-close" title="Cerrar"><i class="fa-solid fa-xmark"></i></button>' +
       '</div>' +
       '<div class="anf-barra-top">' +

@@ -739,7 +739,7 @@
     // Un plano no se pierde: borrar mucho, vaciarlo o cambiarlo por otra plantilla requiere la contraseña de planner.
     // Sin ella no se guarda y el plano regresa a como estaba guardado.
     var perdidas = perdidasDelPlano(_planoGuardado, _event.data.layout);
-    // Anfitrión ("Llenar mis mesas"): su guardado parte del plano guardado, así que solo puede quitar invitados (sus propios
+    // Anfitrión ("Asignar invitados"): su guardado parte del plano guardado, así que solo puede quitar invitados (sus propios
     // nombres), nunca elementos. Basta con que confirme; no se le pide la contraseña de planner.
     // Si no confirma, sus cambios siguen en el panel para que los corrija.
     if (perdidas.length && !autorizado && desdeAnfitrion) {
@@ -808,7 +808,7 @@
     });
   }
 
-  // Guardado de invitados por mesa desde el panel del anfitrión ("Llenar mis mesas").
+  // Guardado de invitados por mesa desde el panel del anfitrión ("Asignar invitados").
   // Parte siempre de _planoGuardado para no permitir crear, borrar ni mover mesas ni tocar nada del resto del evento.
   function esMesaBanqueteLayout(e) {
     if (!e || e.bg2d || !e.type) return false;
