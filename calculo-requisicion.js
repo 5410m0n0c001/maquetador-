@@ -97,6 +97,12 @@
       if (ya) { if (cant !== '') ya.cant = (parseInt(ya.cant, 10) || 0) + cant; if (nota && ya.nota.indexOf(nota) < 0) ya.nota = [ya.nota, nota].filter(Boolean).join(' · '); return; }
       items.push({ nombre: nombre, categoria: categoria || 'Otros', cant: cant, nota: nota || '', alt: alt || [], opciones: OPCIONES[nombre] || null });
     }
+    // Lo que ya está en el vale de salida (contado físicamente) resuelve su pendiente: devuelve cuántas piezas hay
+    var itemsVale = (d.vale && d.vale.items) || [];
+    function enVale(re) {
+      return itemsVale.filter(function (i) { return (parseInt(i.cant, 10) || 0) > 0 && re.test(norm(i.nombre)); })
+        .reduce(function (s, i) { return s + (parseInt(i.cant, 10) || 0); }, 0);
+    }
 
     // Menú: qué tiempos hay (define platos y cubiertos)
     var tm = b.tiempos_menu || {};
@@ -199,7 +205,8 @@
       else if (c.arregloFloralTipo === 'bajo') sumar('Arreglo floral bajo (largo, rectangular)', 1, 'Arreglos florales');
     });
     var altos = items.find(function (i) { return i.nombre === 'Base metálica alta (centro de mesa)'; });
-    if (altos && altos.cant > 4) pendientes.push('Hay ' + altos.cant + ' arreglos altos y solo existen 4 bases metálicas altas.');
+    // Si el vale ya trae las bases contadas físicamente, alcanzan (hay existencia)
+    if (altos && altos.cant > 4 && enVale(/base metalica alta/) < altos.cant) pendientes.push('Hay ' + altos.cant + ' arreglos altos y solo existen 4 bases metálicas altas.');
     var numeradas = L.banquete.filter(function (e) { return e.mesaConfig && parseInt(e.mesaConfig.mesaNum, 10) > 0; }).length;
     if (numeradas) {
       var numInv = L.banquete.map(function (e) { return e.inventario && e.inventario.numero; }).find(Boolean);
@@ -227,10 +234,12 @@
 
     // Templete (por ejemplo, para dar altura a la mesa principal)
     // La mesa principal va sobre templete de madera (templetePiezas en la mesa principal; si no, queda pendiente)
-    var princT = elements.filter(function (e) { return MESAS_PRINCIPALES.test(e.type); });
+    // sinTemplete en la mesa principal = va a nivel de piso (no se piden piezas ni queda pendiente)
+    var sinTemplete = elements.some(function (e) { return MESAS_PRINCIPALES.test(e.type) && e.sinTemplete; });
+    var princT = elements.filter(function (e) { return MESAS_PRINCIPALES.test(e.type) && !e.sinTemplete; });
     var piezasT = princT.reduce(function (s, e) { return s + (parseInt(e.templetePiezas, 10) || 0); }, 0);
     if (piezasT) sumar('Pieza de templete de madera', piezasT, 'Decoración y estructuras', 'templete de la mesa principal');
-    else if (princT.length || /templete/.test(textoBrief)) {
+    else if (princT.length || (/templete/.test(textoBrief) && !sinTemplete)) {
       sumar('Pieza de templete de madera', '', 'Decoración y estructuras', 'POR CONFIRMAR: cuántas piezas' + (princT.length ? ' (mesa principal de ' + princT.map(function (e) { return e.w + ' × ' + e.h + ' m'; }).join(', ') + ')' : ''));
       pendientes.push('Templete: definir cuántas piezas de templete de madera se ocupan' + (princT.length ? ' para la mesa principal' : '') + '.');
     }
@@ -239,7 +248,10 @@
       ['jamaica', /jamaica/], ['horchata', /horchata/], ['tamarindo', /tamarindo/], ['agua de sabor', /agua(s)? de (sabor|frutas?)/]];
     var sabores = SABORES.filter(function (x) { return x[1].test(textoBrief); }).map(function (x) { return x[0]; });
     if (sabores.indexOf('agua fresca') > -1 && sabores.indexOf('agua de sabor') > -1) sabores.splice(sabores.indexOf('agua de sabor'), 1);
-    if (parseInt(b.vitroleros, 10) > 0) {
+    var vitrVale = enVale(/vitrolero/) - enVale(/cuchara de vitrolero/);
+    if (vitrVale > 0 && !(parseInt(b.vitroleros, 10) > 0)) {
+      // Ya van en el vale: no se vuelve a pedir ni queda pendiente
+    } else if (parseInt(b.vitroleros, 10) > 0) {
       sumar('Vitrolero (cristal pequeño o plástico grande)', parseInt(b.vitroleros, 10), 'Barra y cocina', sabores.length ? 'sabores: ' + sabores.join(', ') : '');
       if (!sabores.length) pendientes.push('Aguas: ' + b.vitroleros + ' vitroleros; definir de qué sabores.');
     } else if (sabores.length) {
@@ -247,10 +259,17 @@
       pendientes.push('Aguas: se sugiere 1 vitrolero por sabor (' + sabores.join(', ') + '). Si hay más sabores, uno más por cada sabor.');
     }
     // Café (p. ej. en la tornafiesta): cafeteras según brief.cafeteras; tazas y complementos quedan por definir
+    // Lo que ya está en el vale (tazas, endulzante, cafeteras…) no se vuelve a preguntar
     if (/\bcafe\b/.test(textoBrief)) {
-      var nCaf = parseInt(b.cafeteras, 10) || '';
-      sumar('Cafetera', nCaf, 'Barra y cocina', nCaf ? 'para el café' : 'POR CONFIRMAR: cuántas');
-      pendientes.push('Café: definir tazas (o vasos desechables), azúcar, crema y cucharitas' + (nCaf ? '' : ', y cuántas cafeteras') + '.');
+      var nCaf = parseInt(b.cafeteras, 10) || enVale(/cafetera/) || '';
+      if (!enVale(/cafetera/)) sumar('Cafetera', nCaf, 'Barra y cocina', nCaf ? 'para el café' : 'POR CONFIRMAR: cuántas');
+      var faltaCafe = [];
+      if (!enVale(/taza|vaso.*desechable|desechable.*vaso|vasos desechables/)) faltaCafe.push('tazas (o vasos desechables)');
+      if (!enVale(/azucar|endulzante|splenda|stevia/)) faltaCafe.push('azúcar');
+      if (!enVale(/crema para cafe|sustituto de crema|coffee mate|crema de cafe/)) faltaCafe.push('crema');
+      if (!enVale(/cucharita|cuchara cafetera|cuchara de cafe|agitador/)) faltaCafe.push('cucharitas');
+      if (!nCaf) faltaCafe.push('cuántas cafeteras');
+      if (faltaCafe.length) pendientes.push('Café: definir ' + faltaCafe.join(', ').replace(/, ([^,]*)$/, ' y $1') + '.');
     }
     // Hielo en barra que se menciona en el brief (extras, observaciones)
     var hielo = textoBrief.match(/(\d+)?\s*barras? de hielo/);
@@ -259,10 +278,14 @@
     // Amenidades que salen de bodega
     var amen = (b.amenidades || []).map(norm);
     var ilumina = false;
-    if (amen.some(function (a) { return /letra gigante xv/.test(a); })) {
+    // Letras XV del plano que provee alguien más (proveeOtro) o que van sin focos: no se piden ni piden focos
+    var letraXVPlano = ((d.layout && d.layout.elements) || []).find(function (e) { return e.type === 'giant_letters_xv'; });
+    if (letraXVPlano && letraXVPlano.proveeOtro) {
+      // la provee un proveedor externo: sale en el plano, no en la requisición
+    } else if (amen.some(function (a) { return /letra gigante xv/.test(a); })) {
       var letraPlano = elements.find(function (e) { return e.type === 'giant_letters_xv' && e.inventario && e.inventario.articulo; });
       sumar(letraPlano ? letraPlano.inventario.articulo : 'Letra gigante XV (1.10 o 1.80 m)', 1, 'Letras gigantes');
-      ilumina = true;
+      if (!(letraXVPlano && letraXVPlano.letrasSinFocos)) ilumina = true;
     }
     if (amen.some(function (a) { return /l-o-v-e|love/.test(a); })) {
       ['Letra gigante L', 'Letra gigante O', 'Letra gigante V', 'Letra gigante E'].forEach(function (l) { sumar(l, 1, 'Letras gigantes'); });
@@ -286,7 +309,7 @@
       sumar('Barra montable', montables, 'Decoración y estructuras');
       sumar('Mesa tablón', montables, 'Mesas y periqueras', 'un tablón por barra montable');
       sumar('Bambalinas negras para tablon', montables, 'Mantelería', 'cubre el tablón de cada barra montable');
-      pendientes.push('Barras: ' + montables + ' montable' + (montables === 1 ? '' : 's') + ' (las lleva PEG)' + (fijas ? ' y ' + fijas + ' fija' + (fijas === 1 ? '' : 's') + ' del venue' : '') +
+      if (enVale(/barra montable/) < montables) pendientes.push('Barras: ' + montables + ' montable' + (montables === 1 ? '' : 's') + ' (las lleva PEG)' + (fijas ? ' y ' + fijas + ' fija' + (fijas === 1 ? '' : 's') + ' del venue' : '') +
         '. Si una barra del plano es la fija del venue, ponle "fija" en el nombre para que no se cuente.');
     }
     var hayBarra = barras.length || (b.tipo_barra && b.tipo_barra.length) || /barra/.test(norm(b.esquema_bebidas || ''));
@@ -325,18 +348,18 @@
       sumar('Extensión eléctrica', '', 'Iluminación y eléctrico', 'POR CONFIRMAR: cuántas');
       pendientes.push('Letras gigantes: definir cuántos focos lleva cada letra y cuántas extensiones se ocupan.');
     }
-    if (!ilumina) pendientes.push('Extensiones eléctricas: definir si se llevan y cuántas.');
+    if (!ilumina && !enVale(/extension/)) pendientes.push('Extensiones eléctricas: definir si se llevan y cuántas.');
     // Chisperos colocados en el plano
     var chisperos = deTipo(/^sparklers$/).length;
     var provChisp = (d.proveedores || []).find(function (p) { return /chispero/.test(norm((p.servicio || '') + ' ' + (p.servicioOtro || ''))); });
     var minutoChisp = norm((d.minuto || []).map(function (m) { return m.actividad + ' ' + (m.responsable || ''); }).join(' '));
     // Si el minuto ya dice quién los detona ("detona …"), no queda nada pendiente de los chisperos
     if (chisperos && !(/chispero/.test(minutoChisp) && /detona/.test(minutoChisp))) pendientes.push('Chisperos: ' + chisperos + ' en el plano; ' + (provChisp ? 'los proporciona ' + provChisp.nombre + '; confirmar' : 'confirmar proveedor,') + (/chispero/.test(norm((d.minuto || []).map(function (m) { return m.actividad; }).join(' '))) ? ' quién los detona (el momento ya está en el minuto a minuto).' : ' en qué momento se detonan y quién los detona.'));
-    // Periqueras: cada una con su sombrilla; definir cuántas de madera y cuántas de metal
+    // Periqueras: llevan sombrilla solo las marcadas en el plano (periquera con sombrilla); cada sombrilla con su base
     var nPeri = L.coctel.filter(function (e) { return e.type !== 'lounge_set'; }).length;
     if (nPeri) {
       var conSombrilla = L.coctel.filter(function (e) { return /umbrella/.test(e.type); }).length;
-      if (nPeri - conSombrilla > 0) sumar('Sombrilla', nPeri - conSombrilla, 'Salas y sombrillas', 'una por periquera');
+      if (conSombrilla) sumar('Base para sombrilla', conSombrilla, 'Salas y sombrillas', 'una por sombrilla');
       var periSinModelo = L.coctel.filter(function (e) { return e.type !== 'lounge_set' && !(e.inventario && e.inventario.mesa); }).length;
       if (periSinModelo) pendientes.push('Periqueras: definir cuántas de las ' + nPeri + ' van de madera y cuántas de metal.');
     }
@@ -349,21 +372,26 @@
     if (!meseros) pendientes.push('Meseros: faltan en el staff; con ellos se calculan descansos (de madera o metálicos), charolas de bar y de grasa (1 de cada uno por mesero).');
     // Jarras de plástico con tapa: una por mesa
     var nMesas = L.banquete.length + L.principal.length;
-    if (nMesas) {
+    if (nMesas && !enVale(/jarra/)) {
       var nJarras = parseInt(b.jarras, 10) || '';
       sumar('Jarra de plástico', nJarras, 'Barra y cocina', nJarras ? 'con tapa' : 'con tapa · POR CONFIRMAR cuántas (hay ' + nMesas + ' mesas)');
       if (!nJarras) pendientes.push('Jarras de plástico con tapa: definir cuántas se envían (hay ' + nMesas + ' mesas con la principal).');
     }
     // Limpieza
-    ['Bolsas de basura', 'Esponja / fibra para trastes'].forEach(function (p) { sumar(p, '', 'Limpieza', 'POR CONFIRMAR: cuántas'); });
-    pendientes.push('Limpieza: definir cuántas bolsas de basura y fibras para trastes.');
+    var faltaLimpieza = [];
+    if (!enVale(/bolsas? de basura/)) { sumar('Bolsas de basura', '', 'Limpieza', 'POR CONFIRMAR: cuántas'); faltaLimpieza.push('bolsas de basura'); }
+    if (!enVale(/fibra|esponja/)) { sumar('Esponja / fibra para trastes', '', 'Limpieza', 'POR CONFIRMAR: cuántas'); faltaLimpieza.push('fibras para trastes'); }
+    if (faltaLimpieza.length) pendientes.push('Limpieza: definir cuántas ' + faltaLimpieza.join(' y ') + '.');
 
-    // ── Bebidas, hielo e insumos ──
+    // ── Bebidas, hielo e insumos ── (lo contado en el vale o lo anotado en el brief ya no se pregunta)
+    // brief.garrafones / brief.hielo / brief.fruta: texto del planner (p. ej. "llegan directo con proveedor externo", "no se manda")
     if (hayBarra || /cerveza|whisk|tequila|refresco|bebida/.test(textoBrief)) {
-      pendientes.push('Bebidas y mezcladores: definir cuántos de agua mineral, Coca-Cola, refresco de manzana y de toronja, jugo de limón y azúcar.');
-      pendientes.push('Garrafones: cuántos, si van llenos o vacíos y quién los surte.');
-      pendientes.push('Hielo: cuántas barras y cuántas bolsas de hielo en cubo, y quién las deja.');
-      pendientes.push('Fruta: si se manda, cuál y qué cantidad.');
+      if (!enVale(/agua mineral|coca|refresco|manzana|toronja|squirt|sprite|ginger|tonica/)) pendientes.push('Bebidas y mezcladores: definir cuántos de agua mineral, Coca-Cola, refresco de manzana y de toronja, jugo de limón y azúcar.');
+      if (!String(b.garrafones || '').trim() && !enVale(/garrafon/)) pendientes.push('Garrafones: cuántos, si van llenos o vacíos y quién los surte.');
+      var hieloTxt = String(b.hielo || '').trim();
+      if (!hieloTxt && !enVale(/hielo en cubo|bolsas? de hielo/)) pendientes.push('Hielo: cuántas barras y cuántas bolsas de hielo en cubo, y quién las deja.');
+      else if (hieloTxt && !/\d/.test(hieloTxt) && !enVale(/hielo en cubo|bolsas? de hielo/)) pendientes.push('Hielo: ' + hieloTxt.replace(/\.$/, '') + '; definir cuántas bolsas de hielo en cubo.');
+      if (!String(b.fruta || '').trim() && !enVale(/fruta|limon(es)? (real|natural|entero)|naranja/)) pendientes.push('Fruta: si se manda, cuál y qué cantidad.');
     }
     // Copas: con vaso solamente, o con brindis en el minuto a minuto
     var hayCopa = L.banquete.concat(L.principal).some(function (e) {
@@ -384,7 +412,7 @@
       else if (!llega) pendientes.push('Pastel: definir a qué hora llega (lo provee ' + (provPastel.nombre || provPastel.servicio) + ').');
     }
     // Kit de fiesta
-    if (/infantil|xv|cumple/.test(norm(b.tipo_evento || '')) && !/kit de fiesta/.test(textoBrief)) pendientes.push('Kit de fiesta (pulseras, gorros, globos): definir si habrá y cuántos.');
+    if (/infantil|xv|cumple/.test(norm(b.tipo_evento || '')) && !/kit de fiesta/.test(textoBrief) && !enVale(/kit de fiesta/)) pendientes.push('Kit de fiesta (pulseras, gorros, globos): definir si habrá y cuántos.');
     // Montaje complementario (otra mesa, silla o plato base para algunas mesas): mientras ninguna mesa lo tenga
     // asignado (mesaConfig.montaje = 'complementario'), se pide qué mesas lo llevan y cuántas piezas de cada cosa
     var compl = String((d.montaje && d.montaje.complementario) || '').trim();

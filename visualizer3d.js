@@ -2644,7 +2644,8 @@ window.Visualizer3D = (function () {
 
       // Small round top
       var perTopMat = new THREE.MeshStandardMaterial({ color: colorNum, roughness: 0.4 });
-      var perTop = new THREE.Mesh(new THREE.CylinderGeometry(w / 2, w / 2, 0.04, 24), perTopMat);
+      // Periquera rectangular (forma: 'rectangular'): cubierta de w × h
+      var perTop = new THREE.Mesh(elem.forma === 'rectangular' ? new THREE.BoxGeometry(w, 0.04, h) : new THREE.CylinderGeometry(w / 2, w / 2, 0.04, 24), perTopMat);
       perTop.position.y = 1.12;
       perTop.castShadow = true;
       group.add(perTop);
@@ -2677,8 +2678,14 @@ window.Visualizer3D = (function () {
 
       // Sombrilla: poste al centro y lona de ≈ 2.2 m
       if (elem.type === 'table_periquera_umbrella') {
-        var perPole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.6, 8), perMat);
-        perPole.position.y = 1.9;
+        // Base de la sombrilla en el piso y poste desde la base
+        var sbBase = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.07, 0.5), new THREE.MeshStandardMaterial({ color: 0x1f1f23, roughness: 0.7 }));
+        sbBase.position.y = 0.035;
+        sbBase.castShadow = true;
+        sbBase.receiveShadow = true;
+        group.add(sbBase);
+        var perPole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.7, 8), perMat);
+        perPole.position.y = 1.35;
         perPole.castShadow = true;
         group.add(perPole);
         // Lona abierta en gajos (8 lados) con remate arriba, color de la periquera o marfil

@@ -13,7 +13,12 @@ respétalos; si un evento no los cumple, avisa antes de corregirlo.
   con "Reiniciar" pide la CONTRASEÑA DE PLANNER (`pedirClavePlanner`); sin ella no se guarda y el plano regresa a como
   estaba guardado. La base de datos (trigger `maquetador_guardar_version`) también rechaza un borrado masivo sin la marca
   `_autorizaBorrado` (que la app manda solo tras la contraseña y que nunca se guarda). Los eventos no se pueden borrar
-  desde la app (sin política DELETE) y todo cambio grande deja copia en `maquetador_eventos_versiones`.
+  desde la app (sin política DELETE) y todo cambio grande deja copia en `maquetador_eventos_versiones`:
+  cada cambio de datos (brief, minuto, staff, proveedores, contraseñas, montaje) y de invitados/numeración/sillas deja copia
+  al momento; mover elementos del plano, como máximo una cada 10 min.
+- Respaldo diario fuera de Supabase: tarea de Windows "Virtual Planner - Respaldo diario" (23:30) corre
+  `OneDrive/Virtual Planner/herramientas/respaldo_diario.mjs`: todos los eventos en JSON (`Respaldos/AAAA-MM-DD`, 60 días)
+  y PDF de contingencia de los eventos de los próximos 7 días (`Contingencia/`; sin la contraseña de anfitriones).
 - Al ir al inicio / crear otro evento / maquetar un salón, el evento abierto se suelta (`soltarEvento`):
   nunca guardar una plantilla encima de otro evento.
 - Si un plano exportado (JSON) viene de una pestaña vieja, fusiona: posiciones del archivo + invitados,
@@ -35,13 +40,16 @@ respétalos; si un evento no los cumple, avisa antes de corregirlo.
 - Back en el plano → su estructura es una portería metálica (elegir dorada o negra). En 3D: portería de 2.6 m,
   cortinas plisadas (`cortinaColor`) y guirnalda de globos con la PALETA DE LA DECORACIÓN del evento (brief
   `paleta`/`paletas`, o si no hay, colores de caminos, servilletas y manteles); `globosColores` solo para forzar otros.
-- Cada periquera lleva sombrilla; pendiente: cuántas de madera y cuántas de metal.
+- Sombrillas: NO una por periquera; solo las periqueras marcadas "con sombrilla" en el plano (las del vale), alternadas; cada sombrilla lleva su base ("Base para sombrilla", se ve en 2D y 3D). Periquera rectangular: `forma: "rectangular"` (w × h). Pendiente: cuántas de madera y cuántas de metal si no tienen modelo.
 - Mesa campirana cuadrada (≥1.5 m por lado, p. ej. 1.6×1.6) = 2 mesas rectangulares de madera juntas (o su campo `tablones`);
   caminos: 1 por mesa rectangular/tablón (10 campiranas + principal = 21 caminos).
 - Cubiertos: el servicio siempre lleva cuchara, tenedor y cuchillo por invitado; si hay postre (en el menú o pastel en el minuto) se agregan plato de postre y cucharita.
-- Mesa principal sobre templete de madera: piezas en `templetePiezas` de la mesa principal; si no, "Falta definir" las pide (no se inventa).
+- Mesa principal sobre templete de madera: piezas en `templetePiezas` de la mesa principal; si no, "Falta definir" las pide (no se inventa). `sinTemplete: true` en la mesa principal = no lleva templete (no se pide ni queda pendiente).
 - Barra: 1 tapete de bar cuadrado y 1 largo por barra (fija o montable), además del kit.
-- Jarras de plástico con tapa: cuántas se envían es pendiente (`brief.jarras`); no se supone 1 por mesa.
+- Jarras de plástico con tapa: cuántas se envían es pendiente (`brief.jarras`); no se supone 1 por mesa (son multifuncionales, de barra).
+- El VALE DE SALIDA es lo contado físicamente: lo que ya trae (tazas, endulzante, vitroleros, jarras, bolsas de basura, refrescos y mezcladores, kit de fiesta, cafeteras, bases altas…) ya no sale en "Falta definir" (`enVale` en calculo-requisicion.js), y el plano se cuadra con el vale. Lo que sobra se marca en la nota del vale ("sobran N"); no importa mientras alcance para los invitados.
+- `brief.garrafones`, `brief.hielo`, `brief.fruta`: lo que dijo el planner (p. ej. "llegan directo con proveedor externo", "no se manda"); con eso dejan de preguntarse (hielo sigue pidiendo cuántas bolsas si no trae número).
+- Letras gigantes con `proveeOtro` (p. ej. Cataleya) no van en la requisición ni piden focos.
 - Vitroleros: `brief.vitroleros` (cantidad fija, elegir cristal pequeño o plástico grande) o uno por sabor de agua.
 - Por mesero: 1 descanso (madera o metálico), 1 charola de bar y 1 de grasa.
 - Letras gigantes del plano llevan su texto (campo `letras`, p. ej. "M&E"); en bodega solo hay E, L, O, V y XV.

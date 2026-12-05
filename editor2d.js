@@ -403,7 +403,15 @@ window.Editor2D = (function () {
       });
     } else if (shape === 'circle') {
       var r = pw / 2;
-      var circ = svgEl('circle', {
+      // Periquera rectangular (forma: 'rectangular'): se dibuja como rectángulo de w × h
+      var periRect = /^table_periquera/.test(elem.type) && elem.forma === 'rectangular';
+      var circ = periRect ? svgEl('rect', {
+        x: px - pw / 2, y: py - ph / 2, width: pw, height: ph, rx: mToPx(0.04),
+        fill: color,
+        stroke: isSelected ? '#F65C7A' : colorLight,
+        'stroke-width': isSelected ? 2 : 1,
+        opacity: 0.92
+      }) : svgEl('circle', {
         cx: px, cy: py, r: r,
         fill: color,
         stroke: isSelected ? '#F65C7A' : colorLight,
@@ -422,6 +430,9 @@ window.Editor2D = (function () {
           fill: 'rgba(248,250,252,0.10)', stroke: 'rgba(248,250,252,0.75)',
           'stroke-width': 1, 'stroke-dasharray': '4 3', 'pointer-events': 'none'
         }));
+        // Base de la sombrilla (≈ 0.5 m) con el poste al centro
+        var bs = mToPx(0.5);
+        g.appendChild(svgEl('rect', { x: px - bs / 2, y: py - bs / 2, width: bs, height: bs, fill: 'none', stroke: '#f8fafc', 'stroke-width': 1.2, 'pointer-events': 'none' }));
         g.appendChild(svgEl('circle', { cx: px, cy: py, r: mToPx(0.06), fill: '#f8fafc', 'pointer-events': 'none' }));
       }
 
