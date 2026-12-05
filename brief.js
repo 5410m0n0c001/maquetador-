@@ -1407,8 +1407,10 @@
         var srv = p.servicio && p.servicio !== 'Otro' ? p.servicio : (p.nombre || 'Proveedor');
         var detF = [];
         if (p.servicio && !p.nombre) detF.push('nombre');
-        if (!p.telefono) detF.push('teléfono');
-        if (!p.llegada) detF.push('hora de llegada');
+        // Lo que llevan los propios anfitriones (mamá, papá, novios) llega con ellos: no se pide teléfono ni hora de llegada
+        var lleva_anfitrion = /anfitri|mam[aá]|pap[aá]|novi[oa]s?/i.test(p.nombre || '');
+        if (!p.telefono && !lleva_anfitrion) detF.push('teléfono');
+        if (!p.llegada && !lleva_anfitrion) detF.push('hora de llegada');
         if (detF.length) faltantes.push('Proveedor ' + srv + ': falta ' + detF.join(', '));
       });
     }
