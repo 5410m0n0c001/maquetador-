@@ -2753,6 +2753,7 @@
       'table.grid tbody tr:nth-child(even) td { background: #FDF3F5; }' +
       'table.grid td.hora { color: var(--pink); font-weight: 600; white-space: nowrap; }' +
       'table.grid td.hora.deducido { color: #B9A99A; font-weight: 400; font-style: italic; }' +
+      '.hreal { display: inline-block; width: 24px; height: 10px; margin-left: 3px; border: 1px solid #C9B9A8; border-radius: 2px; vertical-align: middle; background: #fff; }' +
       'table.grid tr.vacia td { height: 24px; background: #fff !important; }' +
       '.renglon { border-bottom: 1px solid #D9CFC5; min-height: 17px; font-size: 8.5px; color: var(--gray); margin-top: 2px; }' +
       '.pendientes { border: 1px solid var(--gold); background: #FBF7F0; border-radius: 8px; padding: 6px 10px; margin: 6px 0 8px; }' +
@@ -2834,7 +2835,7 @@
         // Minuto a minuto y proveedores empiezan en hoja nueva: así nunca comparten hoja con otra sección aunque se alarguen
         ' .sec-minuto, .sec-prov { break-before: page; page-break-before: always; }' +
         // Las secciones que van solas en su hoja usan letra y renglones más grandes para aprovecharla
-        ' .sec-minuto td, .sec-minuto th { padding: 2px 5px; font-size: 8.6px; line-height: 1.22; } .sec-minuto h2 { font-size: 15px; }' +
+        ' .sec-minuto td, .sec-minuto th { padding: 2px 5px; font-size: 8.6px; line-height: 1.22; } .sec-minuto tr.vacia td { height: 16px; } .sec-minuto h2 { font-size: 15px; }' +
         // Mesas y lugares y sobrantes/faltantes caben en la hoja 1, después de la información del evento
         ' .cards { gap: 5px; margin-bottom: 6px; } .card { padding: 3px 7px; } .hero { margin: 4px 0 5px; } .letterhead { padding-bottom: 4px; } .card .v { font-size: 10.5px; line-height: 1.2; } .card .l { font-size: 7px; } .hero h1 { font-size: 18px; } .hero p { line-height: 1.3; }' +
         ' .mesas2 { display: grid; grid-template-columns: 1fr 1.25fr; gap: 8px; align-items: start; } .excel-btn { padding: 2px 9px !important; margin: 3px 0 0 !important; font-size: 8.5px !important; }' +
@@ -3008,7 +3009,7 @@
     var hayDeducidas = false;
     html += '<section class="section sec-minuto"><h2>Minuto a minuto</h2>' +
       (accesosCliente.length ? '<p class="notas-fin">Invitados: escanea el QR de arriba y entra con la contraseña <b>' + esc(accesosCliente[0].clave) + '</b> para ver el plano en 3D y el minuto a minuto.</p>' : '') +
-      '<table class="grid minuto"><thead><tr><th style="width:10%">Inicia</th><th style="width:10%">Termina</th><th>Actividad</th><th style="width:27%">Responsable</th></tr></thead><tbody>';
+      '<table class="grid minuto"><thead><tr><th style="width:12%">Inicia</th><th style="width:12%">Termina</th><th>Actividad</th><th style="width:26%">Responsable</th></tr></thead><tbody>';
     minuto.forEach(function (r, i) {
       var termina = r.fin || '', deducida = false;
       // Si la actividad trae su rango escrito, p. ej. "(6:50 PM – 10:30 PM)", el término sale de ahí
@@ -3021,10 +3022,12 @@
         var sig = minuto.slice(i + 1).find(function (x) { return x.hora && minDelEvento(x.hora) > minDelEvento(r.hora); });
         if (sig) { termina = sig.hora; deducida = hayDeducidas = true; }
       }
-      html += '<tr><td class="hora">' + esc(h12(r.hora)) + '</td><td class="hora' + (deducida ? ' deducido' : '') + '">' + esc(h12(termina)) + '</td><td>' + esc(r.actividad) + '</td><td>' + esc(r.responsable) + '</td></tr>';
+      // Junto a cada hora, una casilla para escribir a mano la hora real si hay desfase
+      html += '<tr><td class="hora">' + esc(h12(r.hora)) + '<span class="hreal"></span></td><td class="hora' + (deducida ? ' deducido' : '') + '">' + esc(h12(termina)) + '<span class="hreal"></span></td><td>' + esc(r.actividad) + '</td><td>' + esc(r.responsable) + '</td></tr>';
     });
     for (var vm = 0; vm < (minuto.length ? 4 : 10); vm++) html += '<tr class="vacia"><td></td><td></td><td></td><td></td></tr>';
-    html += '</tbody></table>' + (hayDeducidas ? '<p class="muted nota-chica">Las horas de término en gris se tomaron del inicio de la actividad siguiente: confírmalas.</p>' : '') + '</section>';
+    html += '</tbody></table><p class="muted nota-chica">El recuadro junto a cada hora es para anotar a mano la hora real si hay desfase.' +
+      (hayDeducidas ? ' Las horas de término en gris se tomaron del inicio de la actividad siguiente: confírmalas.' : '') + '</p></section>';
 
     // Staff y fuerza de trabajo del capitán: sus meseros (con sus mesas) y quién está en barra.
     // Si aún no están asignados, quedan renglones para escribir los nombres.
