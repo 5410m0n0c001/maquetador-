@@ -2733,6 +2733,7 @@
       '.hero p { margin: 2px 0 0; color: var(--gray); }' +
       '.hero a.excel-btn { display: inline-block; margin-top: 8px; padding: 6px 14px; border-radius: 999px; background: #1D6F42; color: #fff; font-weight: 600; font-size: 12px; text-decoration: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }' +
       '.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 18px; }' +
+      '.mesas2 { display: grid; grid-template-columns: 1fr 1.25fr; gap: 10px; align-items: start; }' +
       '.card { background: var(--soft); border: 1px solid var(--line); border-top: 3px solid var(--pink); border-radius: 8px; padding: 8px 10px; }' +
       '.card .v { font-weight: 600; font-size: 12px; }' +
       '.card .l { font-size: 8.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--gray); }' +
@@ -2833,9 +2834,10 @@
         // Minuto a minuto y proveedores empiezan en hoja nueva: así nunca comparten hoja con otra sección aunque se alarguen
         ' .sec-minuto, .sec-prov { break-before: page; page-break-before: always; }' +
         // Las secciones que van solas en su hoja usan letra y renglones más grandes para aprovecharla
-        ' .sec-minuto td, .sec-minuto th { padding: 3.5px 7px; font-size: 9.6px; line-height: 1.3; } .sec-minuto h2 { font-size: 15px; }' +
+        ' .sec-minuto td, .sec-minuto th { padding: 2px 5px; font-size: 8.6px; line-height: 1.22; } .sec-minuto h2 { font-size: 15px; }' +
         // Mesas y lugares y sobrantes/faltantes caben en la hoja 1, después de la información del evento
-        ' .cards { gap: 5px; margin-bottom: 6px; } .card { padding: 3px 7px; } .hero { margin: 4px 0 5px; } .letterhead { padding-bottom: 4px; }' +
+        ' .cards { gap: 5px; margin-bottom: 6px; } .card { padding: 3px 7px; } .hero { margin: 4px 0 5px; } .letterhead { padding-bottom: 4px; } .card .v { font-size: 10.5px; line-height: 1.2; } .card .l { font-size: 7px; } .hero h1 { font-size: 18px; } .hero p { line-height: 1.3; }' +
+        ' .mesas2 { display: grid; grid-template-columns: 1fr 1.25fr; gap: 8px; align-items: start; } .excel-btn { padding: 2px 9px !important; margin: 3px 0 0 !important; font-size: 8.5px !important; }' +
         ' .sec-mesas, .sec-revision { margin-top: 5px; } .sec-mesas td, .sec-mesas th { padding: 1.5px 6px; font-size: 8.3px; } .sec-mesas h2 { margin-bottom: 3px; }' +
         ' .sec-revision .pendientes { margin: 0; padding: 4px 8px; font-size: 8px; line-height: 1.25; } .sec-revision ul { column-count: 2; column-gap: 14px; }' +
         // Hoja 1 más aprovechada: la información del evento en 3 columnas y con menos aire
@@ -2844,7 +2846,7 @@
         // Montaje en una sola hoja: tarjetas en 3 columnas y fotos más bajas
         ' .sec-montaje { break-before: page; page-break-before: always; } .sec-montaje .montajes { grid-template-columns: repeat(3, 1fr); gap: 6px; }' +
         ' .sec-montaje .mcard img { height: 88px; } .sec-montaje .mcard .cuerpo { padding: 5px 7px 6px; } .sec-montaje .kv { grid-template-columns: 1fr; }' +
-        ' .sec-menu .photos { grid-template-columns: repeat(6, 1fr) !important; gap: 5px; } .sec-menu .photos img { height: 80px; } .sec-staff td, .sec-staff th { padding: 2px 5px; } .sec-staff tr.vacia td { height: 15px; } .cards { grid-template-columns: repeat(5, 1fr); }' +
+        ' .sec-menu .photos { grid-template-columns: repeat(6, 1fr) !important; gap: 5px; } .sec-menu .photos img { height: 105px; } .sec-menu .photos .desc { font-size: 9px; } .sec-menu .mod { font-size: 9px !important; } .sec-staff td, .sec-staff th { padding: 3.5px 6px; font-size: 9.6px; } .sec-staff tr.vacia td { height: 18px; } .sec-staff .pendientes, .sec-staff .muted { font-size: 9.2px; } .cards { grid-template-columns: repeat(5, 1fr); }' +
         // Proveedores compactos para que quepan en una hoja (los renglones para escribir a mano siguen)
         ' .sec-prov td { padding: 3px 6px; font-size: 9.2px; line-height: 1.3; } .sec-prov .renglon { min-height: 14px; margin-top: 0; font-size: 8.2px; }' +
         ' .sec-montaje .mcard { font-size: 7.8px; line-height: 1.25; } .sec-montaje .mcard .lleva div { padding: 1px 0; } .sec-montaje .mcard .lleva b { font-size: 7px; }' +
@@ -2960,9 +2962,16 @@
       agrupa(L.principal, 'Mesa principal');
       agrupa(L.banquete, 'Banquete');
       agrupa(L.coctel, 'Cóctel (no cuenta para el banquete)');
-      html += '<section class="section block sec-mesas"><h2>Mesas y lugares</h2><table class="grid"><thead><tr><th>Tipo</th><th style="width:12%">Cantidad</th><th style="width:14%">Lugares</th><th style="width:34%">Uso</th></tr></thead><tbody>' +
-        grupos.map(function (g) { return '<tr><td><strong>' + esc(g.nombre) + '</strong></td><td>' + g.n + '</td><td>' + (g.lugares || '-') + '</td><td>' + esc(g.uso) + '</td></tr>'; }).join('') +
-        '</tbody></table>';
+      // Dos cuadros lado a lado (banquete y cóctel) para que quepan en la hoja 1
+      var tablaMesas = function (titulo, lista) {
+        return lista.length ? '<table class="grid"><thead><tr><th>' + titulo + '</th><th style="width:16%">Cantidad</th><th style="width:16%">Lugares</th></tr></thead><tbody>' +
+          lista.map(function (g) { return '<tr><td><strong>' + esc(g.nombre) + '</strong>' + (g.uso === 'Mesa principal' ? ' <span class="muted">(mesa principal)</span>' : '') + '</td><td>' + g.n + '</td><td>' + (g.lugares || '-') + '</td></tr>'; }).join('') +
+          '</tbody></table>' : '';
+      };
+      var gBanquete = grupos.filter(function (g) { return g.uso !== 'Cóctel (no cuenta para el banquete)'; });
+      var gCoctel = grupos.filter(function (g) { return g.uso === 'Cóctel (no cuenta para el banquete)'; });
+      html += '<section class="section block sec-mesas"><h2>Mesas y lugares</h2><div class="mesas2">' +
+        tablaMesas('Banquete', gBanquete) + tablaMesas('Cóctel (no cuenta para el banquete)', gCoctel) + '</div>';
       var dif = L.total - invitadosN;
       html += '<p class="lugares-resumen">Lugares del banquete (mesas + mesa principal): <b>' + L.total + '</b>' +
         (invitadosN ? ' · Invitados: <b>' + invitadosN + '</b> · ' + (dif === 0 ? 'cuadra exacto' : dif > 0 ? 'sobran <b>' + dif + '</b> lugares' : 'faltan <b>' + (-dif) + '</b> lugares') : '') + '</p>';
