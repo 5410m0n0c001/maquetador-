@@ -1536,7 +1536,10 @@
     var tieneNovedad = reportes2h.some(function (r) { return r.estado === 'incidente' || r.estado === 'atencion'; })
       || bitacoraInc.some(function (n) { return /incidente|eventualidad/i.test(n.tipo || ''); });
     var esDiaEvento = diasFaltan === 0;
-    var faltaReporte2h = esDiaEvento && (minsDesdeRep == null || minsDesdeRep >= 120);
+    // El reporte c/2h cuenta desde que inicia el evento (hora de inicio del brief), no desde la medianoche
+    var inicioRep = fechaStr ? new Date(fechaStr + 'T' + (/^\d{1,2}:\d{2}/.test(b.hora_inicio || '') ? ('0' + b.hora_inicio).slice(-5) : '00:00') + ':00').getTime() : NaN;
+    var desdeRep = Math.max(isNaN(inicioRep) ? 0 : inicioRep, (ultimoRep && ultimoRep.ts) || 0);
+    var faltaReporte2h = esDiaEvento && !isNaN(inicioRep) && Date.now() >= inicioRep && (Date.now() - desdeRep) >= 120 * 60000;
 
     // 6. Porcentajes por eje (para las gráficas animadas)
     var briefCampos = [!!fechaStr, !!inv, !!(b.venue_red || b.venue_externo || layout.venueId), !!b.hora_inicio,
