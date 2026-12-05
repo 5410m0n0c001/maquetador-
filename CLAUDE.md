@@ -72,7 +72,7 @@ respétalos; si un evento no los cumple, avisa antes de corregirlo.
 - Servilletas: UNA por lugar. Con dos dobleces (p. ej. corbata negra y corazón rojo) se alternan con el mismo reparto que las copas
   (el 1er doblez con la copa 1); nunca dos en el mismo lugar. Corbata = franja que cruza el plato de lado a lado (no moño).
 - Servilletas de colores que no están en inventario van como "Servilleta de tela <color>", UN RENGLÓN POR COLOR (roja, negra…) con su doblez en la nota.
-- Cojín de silla: opción de la mesa (`sillaCojin`), 1 cojín por silla (cross back, Tiffany o Boss).
+- Cojín de silla: opción de la mesa (`sillaCojin`): Tiffany lleva 2 galletas por silla (asiento y respaldo); cross back y Boss, 1. El sillón de princesa no lleva funda.
 - Plato base: uno, o dos alternados (`platoBase` y `platoBase2`), mitad y mitad con el mismo reparto que las copas.
 - Vitroleros: uno por sabor de agua. Si falta un dato, se deja como pendiente ("Falta definir"), no se inventa.
 - Artículos con opciones (miel o nogal, madera o metal…): se elige una o se REPARTEN las piezas entre las opciones

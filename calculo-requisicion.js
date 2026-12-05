@@ -149,11 +149,15 @@
         if (n > 1) sumar('Silla para la mesa principal — elegir modelo', n - 1, 'Sillas y bancos', 'chambelanes / acompañantes');
       } else if (inv.silla) sumar(inv.silla, n, 'Sillas y bancos');
       else if (c.tipoSilla) sumar(SILLA[c.tipoSilla] || ('Silla ' + cap(c.tipoSilla)), n, 'Sillas y bancos');
-      if (c.sillaFunda && c.sillaFunda !== 'ninguna') sumar('Funda completa para silla Tiffany color ' + norm(c.sillaFunda), n, 'Sillas y bancos');
+      // En la mesa principal el sillón de princesa no lleva funda (solo las sillas de los acompañantes)
+      var nFunda = principal && c.tipoSilla === 'princesa' ? Math.max(0, n - (parseInt(c.sillonesPrincesa, 10) || 1)) : n;
+      if (c.sillaFunda && c.sillaFunda !== 'ninguna') sumar('Funda completa para silla Tiffany color ' + norm(c.sillaFunda), nFunda, 'Sillas y bancos');
       // Cojín por silla (opción de la mesa): cross back, Tiffany, Boss o Lotus
       if (c.sillaCojin && !principal) {
         var COJIN = { crossback: 'Cojín para silla cross back', tiffany: 'Cojín para silla tiffany', metalica: 'Cojín para silla boss' };
-        if (COJIN[c.tipoSilla]) sumar(COJIN[c.tipoSilla], n, 'Sillas y bancos', c.sillaCojin === true ? '' : 'color ' + c.sillaCojin);
+        // Tiffany lleva 2 galletas por silla (asiento y respaldo); cross back y Boss, 1
+        var porSilla = c.tipoSilla === 'tiffany' ? 2 : 1;
+        if (COJIN[c.tipoSilla]) sumar(COJIN[c.tipoSilla], n * porSilla, 'Sillas y bancos', [porSilla > 1 ? porSilla + ' por silla (' + n + ' sillas)' : '', c.sillaCojin === true ? '' : 'color ' + c.sillaCojin].filter(Boolean).join(' · '));
       }
       // Plato base: uno, o dos alternados (la mitad de los lugares cada uno; el mismo reparto que las copas)
       if (c.platoBase && c.platoBase !== 'ninguno') {
