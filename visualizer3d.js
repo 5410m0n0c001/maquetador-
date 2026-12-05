@@ -478,92 +478,147 @@ window.Visualizer3D = (function () {
     return (elem.type === 'backdrop' || elem.type === 'vendor_generic') && /magazine|revista/i.test(elem.name || elem.label || '');
   }
 
-  // Marco gigante de portada (abierto al centro para pararse dentro), fondo con la paleta del evento,
-  // aro de luz con celular al frente y mesita con impresora. Atrás = -z, frente = +z.
+  // Merch store: proveedor genérico cuyo nombre diga merch / tienda
+  function _esMerch(elem) {
+    return elem.type === 'vendor_generic' && /merch|tienda/i.test(elem.name || elem.label || '');
+  }
+
+  // Tiendita blanca: nichos en arco iluminados con repisas (playeras, gorras, souvenirs) en el fondo y los costados,
+  // frente con ventanas de cuadrícula blanca y puerta al centro, lámparas negras de pared y piso de madera.
+  // Sin techo para que se vea por dentro desde arriba. Frente = +z.
+  function _buildMerchStore(group, elem, w, h) {
+    var ALTO = 2.4, G = 0.08;
+    var mesh = function (geo, mat, x, y, z) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; group.add(m); return m; };
+    var blanco = new THREE.MeshStandardMaterial({ color: 0xfafafa, roughness: 0.6 });
+    var luzLed = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff8ee, emissiveIntensity: 0.55, roughness: 0.4 });
+    var negro = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.4, metalness: 0.4 });
+    var vidrio = new THREE.MeshStandardMaterial({ color: 0xdbeafe, transparent: true, opacity: 0.18, roughness: 0.05 });
+    var colores = [0x111111, 0xf9a8d4, 0xc4b5fd, 0xfda4af, 0xffffff, 0x93c5fd, 0xfacc15];
+    // Piso de madera
+    mesh(new THREE.BoxGeometry(w, 0.03, h), new THREE.MeshStandardMaterial({ color: 0xc8a27a, roughness: 0.7 }), 0, 0.015, 0);
+    // Nicho en arco (en coordenadas de una pared que mira a +z local de "pared"): fondo con luz, marco, 3 repisas y mercancía
+    function nicho(pared, cx, ancho, k) {
+      var alto = 1.75, base = 0.25, r = ancho / 2;
+      var forma = new THREE.Shape();
+      forma.moveTo(-r, 0); forma.lineTo(r, 0); forma.lineTo(r, alto - r); forma.absarc(0, alto - r, r, 0, Math.PI, false); forma.lineTo(-r, 0);
+      var fondo = new THREE.Mesh(new THREE.ShapeGeometry(forma, 16), luzLed);
+      fondo.position.set(cx, base, 0.002); pared.add(fondo);
+      var arco = new THREE.Mesh(new THREE.TorusGeometry(r + 0.03, 0.03, 6, 20, Math.PI), blanco);
+      arco.position.set(cx, base + alto - r, 0.03); pared.add(arco);
+      [-1, 1].forEach(function (sx) { var lado = new THREE.Mesh(new THREE.BoxGeometry(0.06, alto - r, 0.06), blanco); lado.position.set(cx + sx * (r + 0.03), base + (alto - r) / 2, 0.03); pared.add(lado); });
+      // Playera colgada arriba
+      var playera = new THREE.Mesh(new THREE.BoxGeometry(ancho * 0.55, 0.42, 0.03), new THREE.MeshStandardMaterial({ color: colores[k % colores.length], roughness: 0.9 }));
+      playera.position.set(cx, base + alto - r - 0.05, 0.06); pared.add(playera);
+      var mangas = new THREE.Mesh(new THREE.BoxGeometry(ancho * 0.8, 0.12, 0.03), playera.material);
+      mangas.position.set(cx, base + alto - r + 0.1, 0.06); pared.add(mangas);
+      // Repisas con mercancía (gorras, vasos, souvenirs)
+      [0.45, 0.85].forEach(function (ry, j) {
+        var rep = new THREE.Mesh(new THREE.BoxGeometry(ancho - 0.02, 0.025, 0.22), blanco);
+        rep.position.set(cx, base + ry, 0.11); pared.add(rep);
+        for (var q = 0; q < 3; q++) {
+          var obj = new THREE.Mesh(j ? new THREE.CylinderGeometry(0.03, 0.03, 0.1, 10) : new THREE.BoxGeometry(0.1, 0.06, 0.1),
+            new THREE.MeshStandardMaterial({ color: colores[(k + q + j * 2) % colores.length], roughness: 0.6 }));
+          obj.position.set(cx - ancho * 0.3 + q * ancho * 0.3, base + ry + (j ? 0.065 : 0.045), 0.11); pared.add(obj);
+        }
+      });
+    }
+    // Pared con nichos: un grupo orientado para que su cara interior mire al centro de la tienda
+    function pared(largo, x, z, rotY, nNichos, k0) {
+      var gp = new THREE.Group(); gp.position.set(x, 0, z); gp.rotation.y = rotY; group.add(gp);
+      var muro = new THREE.Mesh(new THREE.BoxGeometry(largo, ALTO, G), blanco);
+      muro.position.set(0, ALTO / 2, -G / 2); muro.castShadow = true; muro.receiveShadow = true; gp.add(muro);
+      var paso = largo / nNichos;
+      for (var n = 0; n < nNichos; n++) nicho(gp, -largo / 2 + paso * (n + 0.5), Math.min(0.6, paso * 0.7), k0 + n);
+      // Lámparas negras de pared entre nichos
+      for (var l = 1; l < nNichos; l++) {
+        var lx = -largo / 2 + paso * l;
+        var brazo = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.15, 6), negro); brazo.rotation.x = Math.PI / 2; brazo.position.set(lx, 2.15, 0.07); gp.add(brazo);
+        var pantalla = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.09, 12, 1, true), negro); pantalla.position.set(lx, 2.12, 0.15); gp.add(pantalla);
+        var foco = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffe9b0, emissiveIntensity: 1 })); foco.position.set(lx, 2.08, 0.15); gp.add(foco);
+      }
+    }
+    pared(w, 0, -h / 2 + G, 0, Math.max(2, Math.round(w / 0.85)), 0);            // fondo
+    pared(h - G, -w / 2 + G, 0, Math.PI / 2, Math.max(1, Math.round(h / 1.0)), 3);  // costado izquierdo
+    pared(h - G, w / 2 - G, 0, -Math.PI / 2, Math.max(1, Math.round(h / 1.0)), 5);  // costado derecho
+    // Frente: ventanas con cuadrícula blanca a los lados y puerta abierta al centro
+    var puerta = Math.min(0.9, w * 0.35), anchoV = (w - puerta) / 2, zF = h / 2 - G / 2;
+    [-1, 1].forEach(function (sx) {
+      var cxV = sx * (puerta / 2 + anchoV / 2);
+      mesh(new THREE.BoxGeometry(anchoV, 0.5, G), blanco, cxV, 0.25, zF);                  // zoclo
+      mesh(new THREE.BoxGeometry(anchoV, 0.15, G), blanco, cxV, ALTO - 0.075, zF);         // cabezal
+      var vH = ALTO - 0.65, y0 = 0.5;
+      var cristal = mesh(new THREE.BoxGeometry(anchoV, vH, 0.01), vidrio, cxV, y0 + vH / 2, zF); cristal.castShadow = false;
+      var nCol = Math.max(3, Math.round(anchoV / 0.3)), nFil = Math.max(4, Math.round(vH / 0.3));
+      for (var c = 0; c <= nCol; c++) mesh(new THREE.BoxGeometry(0.035, vH, 0.05), blanco, cxV - anchoV / 2 + c * anchoV / nCol, y0 + vH / 2, zF);
+      for (var f = 0; f <= nFil; f++) mesh(new THREE.BoxGeometry(anchoV, 0.035, 0.05), blanco, cxV, y0 + f * vH / nFil, zF);
+    });
+    mesh(new THREE.BoxGeometry(puerta, 0.15, G), blanco, 0, ALTO - 0.075, zF);              // dintel de la puerta
+    var luz = new THREE.PointLight(0xfff4e0, 0.5, 4); luz.position.set(0, 2.2, 0); group.add(luz);
+  }
+
+  // Cabina Magazine como la real: caja negra (≈2 × 2.3 m) con interior blanco iluminado y frente de acrílico
+  // transparente con la portada impresa (VOGUE, encabezados, diamante y el venue abajo). Frente = +z.
   function _buildMagazineBooth(group, elem, w, h) {
     var ev = window.PEGEventos && window.PEGEventos.getEvent ? window.PEGEventos.getEvent() : null;
     var b = (ev && ev.data && ev.data.brief) || {};
-    var titulo = String(b.festejados || '').replace(/^\s*(xv|mis xv|boda)\s*(años)?\s*(de)?\s*/i, '').trim().toUpperCase() || 'MAGAZINE';
-    var MESES = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
-    var f = /^(\d{4})-(\d{2})-(\d{2})/.exec(b.fecha_evento || '');
-    var fecha = f ? (parseInt(f[3], 10) + ' ' + MESES[parseInt(f[2], 10) - 1] + ' ' + f[1]) : 'EDICIÓN ESPECIAL';
-    var paleta = _paletaDecoracion();
-    var acento = paleta[0] || '#1e3a8a';
+    var venue = String(b.plano_base || b.venue_red || b.venue || '').toUpperCase();
+    var AN = Math.min(w, 2.1), AL = 2.3, FO = Math.min(h, 1.0), M = 0.1;   // ancho, alto, fondo y grosor del marco
+    var zC = h / 2 - FO / 2;                                               // la caja al frente de su área
     var mesh = function (geo, mat, x, y, z) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; group.add(m); return m; };
-    var blanco = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
-    var negro = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.4, metalness: 0.3 });
-    var metal = new THREE.MeshStandardMaterial({ color: 0xb8bcc4, roughness: 0.3, metalness: 0.8 });
-
-    // Alfombra y fondo liso con el color de la decoración
-    mesh(new THREE.BoxGeometry(w, 0.015, h), new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.95 }), 0, 0.008, 0);
-    var altoFondo = 2.4;
-    mesh(new THREE.BoxGeometry(w, altoFondo, 0.06), new THREE.MeshStandardMaterial({ color: new THREE.Color(acento).lerp(new THREE.Color(0xffffff), 0.55).getHex(), roughness: 0.9 }), 0, altoFondo / 2, -h / 2 + 0.03);
-
-    // Portada: proporción de revista (1 : 1.3), con ventana transparente al centro
-    var fw = Math.min(w * 0.72, 2.0), fh = Math.min(fw * 1.3, 2.5), zM = -h / 2 + Math.min(0.75, h * 0.35), y0 = 0.08;
-    var CW = 600, CH = Math.round(CW * fh / fw);
+    var negro = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.45, metalness: 0.2 });
+    var interior = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.25, roughness: 0.7 });
+    // Caja: marco frontal negro, costados, techo y piso negros por fuera; fondo y costados blancos por dentro
+    mesh(new THREE.BoxGeometry(AN, M, FO), negro, 0, AL - M / 2, zC);                       // techo
+    mesh(new THREE.BoxGeometry(AN, 0.06, FO), negro, 0, 0.03, zC);                          // piso
+    [-1, 1].forEach(function (sx) {
+      mesh(new THREE.BoxGeometry(M, AL, FO), negro, sx * (AN / 2 - M / 2), AL / 2, zC);      // costados
+      mesh(new THREE.BoxGeometry(0.01, AL - M - 0.06, FO - 0.04), interior, sx * (AN / 2 - M - 0.006), 0.06 + (AL - M - 0.06) / 2, zC);
+    });
+    mesh(new THREE.BoxGeometry(AN, AL, 0.05), negro, 0, AL / 2, zC - FO / 2 + 0.025);         // espalda
+    mesh(new THREE.BoxGeometry(AN - 2 * M, AL - M - 0.06, 0.01), interior, 0, 0.06 + (AL - M - 0.06) / 2, zC - FO / 2 + 0.056);
+    // Tira LED en el techo interior
+    mesh(new THREE.BoxGeometry(AN - 2 * M - 0.1, 0.02, 0.05), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1.2 }), 0, AL - M - 0.02, zC + FO / 2 - 0.12);
+    var luz = new THREE.PointLight(0xffffff, 0.6, 3); luz.position.set(0, AL - 0.3, zC); group.add(luz);
+    // Acrílico frontal con la portada
+    var aW = AN - 2 * M, aH = AL - M - 0.06;
+    var CW = 700, CH = Math.round(CW * aH / aW);
     var cv = document.createElement('canvas'); cv.width = CW; cv.height = CH;
     var g = cv.getContext('2d');
-    var bT = CH * 0.2, bB = CH * 0.13, bL = CW * 0.11, bR = CW * 0.11;   // bordes impresos de la portada
-    g.fillStyle = '#ffffff'; g.fillRect(0, 0, CW, CH);
-    g.clearRect(bL, bT, CW - bL - bR, CH - bT - bB);
-    g.textBaseline = 'alphabetic'; g.textAlign = 'center';
-    g.fillStyle = '#555'; g.font = '600 20px Arial, sans-serif';
-    g.fillText('EDICIÓN ESPECIAL  ·  ' + fecha, CW / 2, CH * 0.04);
-    var tam = 170; g.font = '700 ' + tam + 'px Didot, "Bodoni MT", "Times New Roman", Georgia, serif';
-    while (g.measureText(titulo).width > CW * 0.9 && tam > 40) { tam -= 6; g.font = '700 ' + tam + 'px Didot, "Bodoni MT", "Times New Roman", Georgia, serif'; }
-    g.fillStyle = acento; g.fillText(titulo, CW / 2, bT - CH * 0.02);
-    // Encabezados en los costados (en vertical) y abajo
-    g.fillStyle = '#111'; g.font = '700 22px Arial, sans-serif';
-    g.save(); g.translate(bL * 0.62, CH * 0.6); g.rotate(-Math.PI / 2); g.fillText('LA NOCHE MÁS ESPERADA', 0, 0); g.restore();
-    g.save(); g.translate(CW - bR * 0.38, CH * 0.6); g.rotate(-Math.PI / 2); g.fillText('ESTILO · GLAMOUR · FIESTA', 0, 0); g.restore();
-    g.textAlign = 'left'; g.font = '700 26px Arial, sans-serif'; g.fillStyle = acento;
-    g.fillText('XV AÑOS', bL, CH - bB * 0.55);
-    g.fillStyle = '#333'; g.font = '18px Arial, sans-serif';
-    g.fillText('Fotos exclusivas de la fiesta del año', bL, CH - bB * 0.22);
-    // Código de barras
-    var bx = CW - bR - 120, by = CH - bB * 0.85;
-    g.fillStyle = '#fff'; g.fillRect(bx - 6, by - 4, 126, bB * 0.75);
-    g.fillStyle = '#000';
-    for (var k = 0, x = bx; x < bx + 112; k++) { var bw = (k * 7 % 3) + 1; g.fillRect(x, by, bw, bB * 0.5); x += bw + 2; }
-    var tex = new THREE.CanvasTexture(cv);
-    var portada = new THREE.Mesh(new THREE.PlaneGeometry(fw, fh), new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.5, roughness: 0.6 }));
-    portada.position.set(0, y0 + fh / 2, zM + 0.031); group.add(portada);
-    // Grosor del marco (detrás de la impresión) y patas de apoyo
-    var mT = fh * (bT / CH), mB = fh * (bB / CH), mL = fw * (bL / CW), mR = fw * (bR / CW);
-    mesh(new THREE.BoxGeometry(fw, mT, 0.06), blanco, 0, y0 + fh - mT / 2, zM);
-    mesh(new THREE.BoxGeometry(fw, mB, 0.06), blanco, 0, y0 + mB / 2, zM);
-    mesh(new THREE.BoxGeometry(mL, fh - mT - mB, 0.06), blanco, -fw / 2 + mL / 2, y0 + mB + (fh - mT - mB) / 2, zM);
-    mesh(new THREE.BoxGeometry(mR, fh - mT - mB, 0.06), blanco, fw / 2 - mR / 2, y0 + mB + (fh - mT - mB) / 2, zM);
-    [-1, 1].forEach(function (s) {
-      mesh(new THREE.BoxGeometry(0.08, 0.04, 0.6), negro, s * (fw / 2 - mL / 2), 0.02, zM - 0.15);
-      var tirante = mesh(new THREE.BoxGeometry(0.03, fh * 0.55, 0.03), negro, s * (fw / 2 - mL / 2), fh * 0.27, zM - 0.22);
-      tirante.rotation.x = -0.35;
-    });
-
-    // Aro de luz con tripié y celular, al frente mirando hacia la portada
-    var zL = h / 2 - 0.35, alto = 1.55;
-    var cima = new THREE.Vector3(0, 0.72, zL);
-    for (var p = 0; p < 3; p++) {
-      var ang = p * Math.PI * 2 / 3 + Math.PI / 2, pie = new THREE.Vector3(Math.cos(ang) * 0.32, 0, zL + Math.sin(ang) * 0.32);
-      var dir = new THREE.Vector3().subVectors(cima, pie), largo = dir.length();
-      var pata = mesh(new THREE.CylinderGeometry(0.012, 0.012, largo, 6), negro, (cima.x + pie.x) / 2, (cima.y + pie.y) / 2, (cima.z + pie.z) / 2);
-      pata.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    g.fillStyle = 'rgba(255,255,255,0.10)'; g.fillRect(0, 0, CW, CH);
+    var serif = '"Didot", "Bodoni MT", "Times New Roman", Georgia, serif', sans = 'Arial, Helvetica, sans-serif';
+    var txt = function (t, x, y, font, color, align) { g.font = font; g.fillStyle = color; g.textAlign = align || 'left'; g.fillText(t, x, y); };
+    var L = CW * 0.06, R = CW * 0.94, U = CH / 100;
+    txt('VOGUE', CW / 2, U * 12, '700 ' + Math.round(CW * 0.2) + 'px ' + serif, '#111', 'center');
+    txt('EDICIÓN Especial', R, U * 17.5, '600 ' + Math.round(CW * 0.035) + 'px ' + serif, '#111', 'right');
+    txt('EN EXCLUSIVA', L, U * 20, '600 ' + Math.round(CW * 0.032) + 'px ' + serif, '#111');
+    g.fillRect(L, U * 21, CW * 0.3, 3);
+    ['LA MEJOR', 'FIESTA', 'DEL AÑO'].forEach(function (t, i) { txt(t, L, U * (30 + i * 4.5), '600 ' + Math.round(CW * 0.04) + 'px ' + serif, '#111'); });
+    txt('¡A CELEBRAR!', L, U * 49, '600 ' + Math.round(CW * 0.038) + 'px ' + serif, '#111');
+    g.fillRect(L, U * 50, CW * 0.31, 3);
+    txt('FOTOS DE UNA', L, U * 64, Math.round(CW * 0.035) + 'px ' + sans, '#111');
+    txt('NOCHE', L, U * 71, Math.round(CW * 0.075) + 'px ' + sans, '#111');
+    txt('INOLVIDABLE', L, U * 76, Math.round(CW * 0.035) + 'px ' + sans, '#111');
+    txt('PRIMAVERA', R, U * 30, Math.round(CW * 0.036) + 'px ' + sans, '#111', 'right');
+    txt('EVENTS GROUP', R, U * 34, Math.round(CW * 0.036) + 'px ' + sans, '#111', 'right');
+    txt('LOS MEJORES', R, U * 47, '600 ' + Math.round(CW * 0.032) + 'px ' + serif, '#6b2a7a', 'right');
+    txt('OUTFITS', R, U * 51, '600 ' + Math.round(CW * 0.032) + 'px ' + serif, '#6b2a7a', 'right');
+    ['UNA NOCHE.', 'UNA HISTORIA.', 'INOLVIDABLE.'].forEach(function (t, i) { txt(t, R, U * (65 + i * 4.5), '600 ' + Math.round(CW * 0.036) + 'px ' + serif, '#6b2a7a', 'right'); });
+    // Diamante
+    var dx = CW / 2, dy = U * 86, ds = CW * 0.045;
+    g.strokeStyle = '#111'; g.lineWidth = 3; g.beginPath();
+    g.moveTo(dx - ds, dy); g.lineTo(dx - ds * 0.6, dy - ds * 0.6); g.lineTo(dx + ds * 0.6, dy - ds * 0.6); g.lineTo(dx + ds, dy); g.lineTo(dx, dy + ds); g.closePath();
+    g.moveTo(dx - ds, dy); g.lineTo(dx + ds, dy); g.stroke();
+    if (venue) {
+      var tv = Math.round(CW * 0.034); g.font = tv + 'px ' + sans;
+      while (g.measureText(venue).width > CW * 0.9 && tv > 12) { tv -= 2; g.font = tv + 'px ' + sans; }
+      txt(venue, CW / 2, U * 96, tv + 'px ' + sans, '#111', 'center');
     }
-    mesh(new THREE.CylinderGeometry(0.018, 0.018, alto - 0.7, 8), negro, 0, 0.7 + (alto - 0.7) / 2, zL);
-    var aro = mesh(new THREE.TorusGeometry(0.23, 0.025, 10, 40), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff7e6, emissiveIntensity: 1.2 }), 0, alto + 0.23, zL);
-    aro.castShadow = false;
-    mesh(new THREE.BoxGeometry(0.08, 0.16, 0.012), negro, 0, alto + 0.23, zL);
-    mesh(new THREE.BoxGeometry(0.03, 0.03, 0.06), metal, 0, alto + 0.23, zL + 0.03);
-    var luz = new THREE.PointLight(0xfff4e0, 0.6, 3.5); luz.position.set(0, alto + 0.23, zL - 0.1); group.add(luz);
-
-    // Mesita con impresora de fotos (a un lado del frente)
-    var xI = w / 2 - 0.3, zI = h / 2 - 0.3;
-    mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.03, 20), blanco, xI, 0.95, zI);
-    mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.93, 8), metal, xI, 0.47, zI);
-    mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.02, 20), metal, xI, 0.01, zI);
-    mesh(new THREE.BoxGeometry(0.26, 0.12, 0.2), negro, xI, 1.025, zI);
-    mesh(new THREE.BoxGeometry(0.1, 0.005, 0.15), blanco, xI, 1.09, zI + 0.06);
+    var tex = new THREE.CanvasTexture(cv);
+    var acrilico = new THREE.Mesh(new THREE.PlaneGeometry(aW, aH), new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.1, metalness: 0.1 }));
+    acrilico.position.set(0, 0.06 + aH / 2, zC + FO / 2 - 0.03); group.add(acrilico);
+    // Marco negro al frente alrededor del acrílico
+    mesh(new THREE.BoxGeometry(AN, M, 0.06), negro, 0, AL - M / 2, zC + FO / 2 - 0.03);
+    mesh(new THREE.BoxGeometry(AN, 0.06, 0.06), negro, 0, 0.03, zC + FO / 2 - 0.03);
   }
 
   function _paletaDecoracion() {
@@ -1891,15 +1946,18 @@ window.Visualizer3D = (function () {
       group.add(terrainMesh);
 
     } else if (elem.type === 'stage') {
+      // Templete de la mesa principal = plataforma de madera, sin truss (el back va como elemento aparte, detrás de la mesa)
+      var esTemplete = /templete/i.test(elem.name || '');
       // Stage platform elevated 40cm
       var stagePlatform = new THREE.Mesh(
         new THREE.BoxGeometry(w, 0.4, h),
-        new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.8 })
+        new THREE.MeshStandardMaterial({ color: esTemplete ? 0x8b5e3c : 0x18181b, roughness: 0.8 })
       );
       stagePlatform.position.y = 0.2;
       stagePlatform.castShadow = true;
       stagePlatform.receiveShadow = true;
       group.add(stagePlatform);
+      if (esTemplete) return;
 
       // Truss structure at the back of the stage
       var trussMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.2 });
@@ -4043,6 +4101,9 @@ window.Visualizer3D = (function () {
 
     } else if (_esMagazine(elem)) {
       _buildMagazineBooth(group, elem, w, h);
+
+    } else if (_esMerch(elem)) {
+      _buildMerchStore(group, elem, w, h);
 
     } else if (elem.type === 'vendor_generic') {
       // Generic vendor booth / stall
