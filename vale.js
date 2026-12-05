@@ -695,7 +695,8 @@
       'h2.externos{font-size:13px;color:var(--pink);margin:14px 0 6px}table.ext td{font-size:9.5px}td.centro{text-align:center}' +
       '.firmas{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:12px;break-inside:avoid}.firma{border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-height:92px}' +
       '.firma b{display:block;color:var(--pink);font-size:10px}.firma span{display:block;color:var(--gray);font-size:8.5px;margin-bottom:12px}.firma i{display:block;border-top:1px solid var(--ink);margin-top:14px;padding-top:2px;font-style:normal;color:var(--gray);font-size:8px}' +
-      '.obs{border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-height:50px;margin-top:8px;break-inside:avoid}.obs b{color:var(--gray)}' +
+      // Observaciones: espacio amplio con renglones para escribir a mano
+      '.obs{border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-height:230px;margin-top:8px;break-inside:avoid;background:repeating-linear-gradient(to bottom,transparent 0,transparent 27px,#d4d4d8 27px,#d4d4d8 28px);background-position:0 26px}.obs b{color:var(--gray);background:#fff;padding-right:6px}' +
       '.footer{margin-top:10px;padding-top:6px;border-top:1px solid var(--gold);font-size:8px;color:var(--gray);text-align:center}' +
       '@media print{.toolbar{display:none}body{margin:0;max-width:none}@page{size:letter landscape;margin:1cm}thead{display:table-header-group}}</style></head><body>' +
       '<div class="toolbar"><span>Vista previa · Vale de salida</span><button onclick="window.print()">Imprimir / Guardar PDF</button></div>' +
