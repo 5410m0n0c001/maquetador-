@@ -633,6 +633,12 @@
 
   // ── Perfiles por acceso (DJ, meseros, invitados, anfitriones) ──
   var _rol = 'dj';
+  function perfilContingencia() {
+    if (_rol === 'anfitrion') return 'anfitriones';
+    if (_rol === 'mesero') return 'meseros';
+    if (_rol === 'dj') return 'dj';
+    return 'invitados';
+  }
   function avatarPerfil(cls) {
     var p = PE() && PE().perfil ? PE().perfil() : null;
     if (!p || !p.foto) return '';
@@ -657,12 +663,17 @@
         '<button class="venue-card" data-ver="minuto"><i class="fa-solid fa-clock"></i><strong>Minuto a minuto</strong><span>' + (_rol === 'mesero' ? 'Mesas, montaje, menú y horarios del evento.' : _rol === 'anfitrion' ? 'Pendientes, croquis, invitados por mesa y horarios del evento.' : 'Croquis y horarios del evento.') + '</span></button>' +
         (_rol === 'anfitrion' ? '<button class="venue-card" data-ver="mesas"><i class="fa-solid fa-users"></i><strong>Asignar invitados</strong><span>Agrega o edita los invitados de cada mesa de tu evento.</span></button>' +
           '<button class="venue-card" data-ver="aporta"><i class="fa-solid fa-utensils"></i><strong>Servicios y alimentos que traemos</strong><span>Anota servicios externos, alimentos, bebidas e insumos que traes por tu cuenta y sus horarios.</span></button>' : '') +
+        '<button class="venue-card" data-ver="contingencia"><i class="fa-solid fa-file-arrow-down"></i><strong>Descargar para consultar sin internet</strong><span>Archivo ligero para abrir sin conexión o consultar en cualquier IA.</span></button>' +
         '<button class="venue-card venue-card-empty" data-ver="inicio"><i class="fa-solid fa-house"></i><strong>Mis eventos</strong><span>Volver al inicio para cambiar de evento.</span></button>' +
       '</div></div>';
     document.body.appendChild(m);
     Array.prototype.forEach.call(m.querySelectorAll('[data-ver]'), function (b) {
       b.onclick = function () {
         var v = b.getAttribute('data-ver');
+        if (v === 'contingencia') {
+          if (window.PEGContingencia) window.PEGContingencia.descargar(perfilContingencia());
+          return;
+        }
         m.remove();
         if (v === 'inicio') { if (PE() && PE().irAlInicio) PE().irAlInicio(); return; }
         if (v === 'plano') verPlano3D();
@@ -687,7 +698,8 @@
       '<button type="button" class="event-btn" id="dj-plano"><i class="fa-solid fa-cube"></i> Plano en 3D</button>' +
       '<button type="button" class="event-btn" id="dj-minuto"><i class="fa-solid fa-clock"></i> Minuto a minuto</button>' +
       (_rol === 'anfitrion' ? '<button type="button" class="event-btn active" id="dj-mesas"><i class="fa-solid fa-users"></i> Asignar invitados</button>' +
-        '<button type="button" class="event-btn" id="dj-aporta"><i class="fa-solid fa-utensils"></i> Servicios y alimentos que traemos</button>' : '');
+        '<button type="button" class="event-btn" id="dj-aporta"><i class="fa-solid fa-utensils"></i> Servicios y alimentos que traemos</button>' : '') +
+      '<button type="button" class="event-btn" id="dj-contingencia"><i class="fa-solid fa-file-arrow-down"></i> Descargar para consultar sin internet</button>';
     document.body.appendChild(barra);
     barra.querySelector('#dj-inicio').onclick = function () { if (PE() && PE().irAlInicio) PE().irAlInicio(); };
     barra.querySelector('#dj-plano').onclick = function () { if (evento()) verPlano3D(); };
@@ -696,6 +708,8 @@
     if (btnMesas) btnMesas.onclick = function () { if (evento() && window.PEGInvitados && window.PEGInvitados.abrirAnfitrion) window.PEGInvitados.abrirAnfitrion(); };
     var btnAporta = barra.querySelector('#dj-aporta');
     if (btnAporta) btnAporta.onclick = function () { if (evento()) abrirAportaAnfitrion(); };
+    var btnCont = barra.querySelector('#dj-contingencia');
+    if (btnCont) btnCont.onclick = function () { if (evento() && window.PEGContingencia) window.PEGContingencia.descargar(perfilContingencia()); };
   }
 
   window.PEGDJ = { activar: activar, elegir: elegir, verPlano3D: verPlano3D, verMinuto: verMinuto, imprimir: imprimir, nombreDJ: nombreDJ, abrirAportaAnfitrion: abrirAportaAnfitrion };

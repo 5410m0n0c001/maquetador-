@@ -1352,6 +1352,7 @@
           (_isPlanner && !esBodega() ? '<button class="venue-card" data-w="staff"><i class="fa-solid fa-user-tie"></i><strong>Staff y mesas</strong><span>Registra capitán y meseros, asigna mesas y radios.</span></button>' : '') +
           (_isPlanner && !esBodega() ? '<button class="venue-card" data-w="coord"><i class="fa-solid fa-satellite-dish"></i><strong>Coordinación · Reporte c/2h</strong><span>' + (reps.length ? reps.length + ' reporte(s) registrado(s) · ' : 'Sin reportes aún · ') + 'Avance cada 2 h, equipo, gastos y bitácora.</span></button>' : '') +
           (_isPlanner && !esBodega() ? '<button class="venue-card" data-w="vale"><i class="fa-solid fa-clipboard-check"></i><strong>Vale de salida</strong><span>Lo que se surte, contra el plano: sobrantes y faltantes.</span></button>' : '') +
+          (_isPlanner && !esBodega() ? '<button class="venue-card" data-w="contingencia"><i class="fa-solid fa-file-arrow-down"></i><strong>Contingencia · Markdown para IA</strong><span>Archivos por perfil para consultar sin internet o en cualquier IA.</span></button>' : '') +
           (esFull ? '<button class="venue-card" data-w="bodega"><i class="fa-solid fa-warehouse"></i><strong>Maquetar bodega</strong><span>Repisas, islas de mesas, pisos y vehículos, sin brief.</span></button>' : '') +
           (_isPlanner ? '' : '<button class="venue-card" data-w="editar"><i class="fa-solid fa-unlock"></i><strong>Editar (planner o capitán)</strong><span>Pide la contraseña de planner o de capitán.</span></button>') +
           '<button class="venue-card venue-card-empty" data-w="inicio"><i class="fa-solid fa-arrow-left-long"></i><strong>Abrir otro evento</strong><span>Volver al inicio para elegir otro proyecto.</span></button>' +
@@ -1373,6 +1374,7 @@
         else if (w === 'invitados' && window.PEGInvitados) window.PEGInvitados.abrir();
         else if (w === 'coord' && window.PEGCoordinacion) window.PEGCoordinacion.abrir();
         else if (w === 'vale' && window.PEGVale) window.PEGVale.abrir();
+        else if (w === 'contingencia' && window.PEGContingencia) window.PEGContingencia.abrirModal();
       };
     });
   }
@@ -3190,6 +3192,7 @@
     // Presupuesto, pagos y datos internos: solo admin y planner
     verSensible: function () { return _isPlanner && !_capitan; },
     capitan: function () { return _capitan; },
+    rolCapitan: rolActualCapitan,
     excelInvitados: urlExcelInvitados,
     refrescarBarra: updateEventBar,
     accesosSugeridos: accesosSugeridos,
