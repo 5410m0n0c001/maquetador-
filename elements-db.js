@@ -918,6 +918,20 @@ window.ELEMENTS_CATALOG = [
     planoOnly: false
   },
   {
+    type: 'mechanical_bull',
+    name: 'Toro mecánico',
+    category: 'entretenimiento',
+    icon: 'fa-hat-cowboy',
+    defaultW: 5,
+    defaultH: 5,
+    shape: 'circle',
+    color: '#dc2626',
+    defaultChairs: 0,
+    description: 'Toro mecánico con colchón inflable.',
+    layer: 'entretenimiento',
+    planoOnly: false
+  },
+  {
     type: 'limo',
     name: 'Limusina',
     category: 'entretenimiento',
@@ -1428,6 +1442,123 @@ window.CATEGORY_LABELS = {
       flash.position.set(-ancho * 0.3, alto * 0.82, fondo / 2 + 0.36); group.add(flash);
       var boton = new T.Mesh(new T.CylinderGeometry(0.18, 0.18, 0.18, 16), new T.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 }));
       boton.position.set(ancho * 0.3, alto + rr * 0.3 + 0.05, 0); group.add(boton);
+    };
+  }
+
+  // Toro mecánico: colchón inflable redondo (rojo/amarillo), poste central y toro con cuernos
+  var toro = window.ELEMENTS_CATALOG.find(function (c) { return c.type === 'mechanical_bull'; });
+  if (toro) {
+    toro.dibujar2D = function (svgEl, g, e, o) {
+      var rx = o.pw / 2, ry = o.ph / 2, r = Math.min(rx, ry);
+      // Borde exterior inflable (rojo)
+      g.appendChild(svgEl('ellipse', {
+        cx: o.px, cy: o.py, rx: rx, ry: ry,
+        fill: o.color || '#dc2626',
+        stroke: o.selected ? '#F65C7A' : '#facc15',
+        'stroke-width': o.selected ? 2.5 : 1.5
+      }));
+      // Colchón interior (amarillo)
+      g.appendChild(svgEl('ellipse', {
+        cx: o.px, cy: o.py, rx: rx * 0.76, ry: ry * 0.76,
+        fill: '#facc15', stroke: '#b91c1c', 'stroke-width': 1, opacity: 0.92, 'pointer-events': 'none'
+      }));
+      // Zona central del mecanismo
+      g.appendChild(svgEl('circle', {
+        cx: o.px, cy: o.py, r: r * 0.3,
+        fill: '#991b1b', stroke: '#fef08a', 'stroke-width': 1, 'stroke-dasharray': '3 2', 'pointer-events': 'none'
+      }));
+      // Ícono de toro (arriba del centro para no chocar con la etiqueta)
+      var ico = svgEl('text', {
+        x: o.px, y: o.py - ry * 0.28,
+        'text-anchor': 'middle', 'dominant-baseline': 'central',
+        'font-size': Math.max(10, r * 0.42), 'pointer-events': 'none'
+      });
+      ico.textContent = '\uD83D\uDC02';
+      g.appendChild(ico);
+    };
+    toro.construir3D = function (group, e) {
+      var T = window.THREE;
+      var w = e.w || 5, h = e.h || 5, r = Math.min(w, h) / 2;
+      var rojoColor = (function () { try { return new T.Color(e.color || '#dc2626'); } catch (x) { return new T.Color(0xdc2626); } })();
+      var rojoMat = new T.MeshStandardMaterial({ color: rojoColor, roughness: 0.5 });
+      var amarilloMat = new T.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.55 });
+      var metalMat = new T.MeshStandardMaterial({ color: 0x27272a, metalness: 0.75, roughness: 0.35 });
+      var aceroMat = new T.MeshStandardMaterial({ color: 0x52525b, metalness: 0.8, roughness: 0.3 });
+      var cafeMat = new T.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.75 });
+      var cafeOscMat = new T.MeshStandardMaterial({ color: 0x3b2212, roughness: 0.8 });
+      var sillaMat = new T.MeshStandardMaterial({ color: 0x92400e, roughness: 0.6 });
+      var cuernoMat = new T.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.45 });
+
+      // Colchón inflable redondo: piso amarillo y pared perimetral roja
+      var piso = new T.Mesh(new T.CylinderGeometry(r * 0.86, r * 0.9, 0.32, 32), amarilloMat);
+      piso.position.y = 0.16;
+      group.add(piso);
+      var tuboR = Math.min(0.42, r * 0.18);
+      var borde = new T.Mesh(new T.TorusGeometry(r * 0.84, tuboR, 14, 36), rojoMat);
+      borde.rotation.x = Math.PI / 2;
+      borde.position.y = tuboR + 0.04;
+      group.add(borde);
+      var aroCentro = new T.Mesh(new T.CylinderGeometry(r * 0.32, r * 0.34, 0.06, 24), rojoMat);
+      aroCentro.position.y = 0.34;
+      group.add(aroCentro);
+
+      // Base y poste central del mecanismo
+      var baseMec = new T.Mesh(new T.CylinderGeometry(0.42, 0.5, 0.24, 20), metalMat);
+      baseMec.position.y = 0.44;
+      group.add(baseMec);
+      var poste = new T.Mesh(new T.CylinderGeometry(0.12, 0.16, 0.75, 16), aceroMat);
+      poste.position.y = 0.88;
+      group.add(poste);
+
+      // Cuerpo del toro (café) montado sobre el poste central
+      var bull = new T.Group();
+      bull.position.y = 1.32;
+      var torso = new T.Mesh(new T.CylinderGeometry(0.24, 0.27, 1.05, 14), cafeMat);
+      torso.rotation.x = Math.PI / 2;
+      bull.add(torso);
+      var pecho = new T.Mesh(new T.SphereGeometry(0.27, 12, 10), cafeMat);
+      pecho.position.set(0, 0.02, 0.48);
+      bull.add(pecho);
+      var grupa = new T.Mesh(new T.SphereGeometry(0.24, 12, 10), cafeMat);
+      grupa.position.set(0, -0.01, -0.48);
+      bull.add(grupa);
+      // Montura y agarradera
+      var montura = new T.Mesh(new T.BoxGeometry(0.42, 0.1, 0.42), sillaMat);
+      montura.position.set(0, 0.24, 0.02);
+      bull.add(montura);
+      // Cuello y cabeza
+      var cuello = new T.Mesh(new T.CylinderGeometry(0.18, 0.23, 0.34, 12), cafeMat);
+      cuello.rotation.x = Math.PI / 3;
+      cuello.position.set(0, 0.14, 0.66);
+      bull.add(cuello);
+      var cabeza = new T.Mesh(new T.BoxGeometry(0.32, 0.28, 0.38), cafeMat);
+      cabeza.position.set(0, 0.22, 0.86);
+      cabeza.rotation.x = 0.18;
+      bull.add(cabeza);
+      var hocico = new T.Mesh(new T.BoxGeometry(0.22, 0.16, 0.16), cafeOscMat);
+      hocico.position.set(0, 0.15, 1.06);
+      bull.add(hocico);
+      // Cuernos
+      [-1, 1].forEach(function (s) {
+        var cuerno = new T.Mesh(new T.ConeGeometry(0.05, 0.38, 10), cuernoMat);
+        cuerno.position.set(s * 0.26, 0.36, 0.84);
+        cuerno.rotation.z = -s * 1.15;
+        cuerno.rotation.x = 0.25;
+        bull.add(cuerno);
+      });
+      // Patas cortas y cola
+      [[-0.17, 0.32], [0.17, 0.32], [-0.16, -0.34], [0.16, -0.34]].forEach(function (p) {
+        var pata = new T.Mesh(new T.CylinderGeometry(0.055, 0.045, 0.36, 8), cafeOscMat);
+        pata.position.set(p[0], -0.26, p[1]);
+        bull.add(pata);
+      });
+      var cola = new T.Mesh(new T.CylinderGeometry(0.025, 0.015, 0.38, 8), cafeOscMat);
+      cola.position.set(0, -0.1, -0.68);
+      cola.rotation.x = -0.5;
+      bull.add(cola);
+
+      group.add(bull);
+      group.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     };
   }
 })();

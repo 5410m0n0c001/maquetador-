@@ -899,7 +899,50 @@
     }
   }
 
+  function _pintarInspectorPorRevisar(elem) {
+    var propPanel = document.querySelector('#inspector-panel .tab-panel[data-panel="properties"]');
+    if (!propPanel) return;
+    var box = document.getElementById('inspector-por-revisar');
+    if (!elem || !elem.porRevisar) {
+      if (box) box.classList.add('hidden');
+      return;
+    }
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'inspector-por-revisar';
+      box.style.cssText = 'margin-bottom:12px;padding:10px;border-radius:8px;border:1px solid rgba(201,169,110,0.65);background:rgba(201,169,110,0.12);font-size:12px;color:var(--text-primary,#f1f5f9);';
+      propPanel.insertBefore(box, propPanel.firstChild);
+    }
+    box.classList.remove('hidden');
+    box.innerHTML =
+      '<div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;font-weight:600;color:var(--gold,#C9A96E);">' +
+        '<i class="fa-solid fa-circle-exclamation"></i>' +
+        '<span>Agregado por el anfitrión · por revisar</span>' +
+      '</div>' +
+      '<button type="button" id="btn-marcar-revisado" class="btn-gold full-width" style="font-size:11px;padding:7px 10px;">' +
+        '<i class="fa-solid fa-check"></i> Marcar como revisado' +
+      '</button>';
+    var btn = box.querySelector('#btn-marcar-revisado');
+    if (btn) {
+      btn.onclick = function () {
+        saveHistory();
+        delete elem.porRevisar;
+        _pintarInspectorPorRevisar(elem);
+        _refresh();
+        saveToLocalStorage();
+        var PE = window.PEGEventos;
+        if (PE && PE.getEvent && PE.getEvent() && PE.scheduleSave) {
+          var ev = PE.getEvent();
+          if (ev && ev.data) ev.data.layout = _currentLayout();
+          PE.scheduleSave();
+        }
+        showToast('Elemento marcado como revisado.', 'success');
+      };
+    }
+  }
+
   function _populateInspector(elem) {
+    _pintarInspectorPorRevisar(elem);
     _pintarInspectorBodega(elem);
     function setVal(id, v) {
       var el = document.getElementById(id);
@@ -967,9 +1010,9 @@
     var tabMesaBtn = document.getElementById('tab-mesa');
     if (tabMesaBtn) {
       tabMesaBtn.style.display = hasMesa ? '' : 'none';
-      if (hasMesa) {
+      if (hasMesa && !elem.porRevisar) {
         tabMesaBtn.click();
-      } else if (tabMesaBtn.classList.contains('active')) {
+      } else if (tabMesaBtn.classList.contains('active') || elem.porRevisar) {
         var tabPropsBtn = document.getElementById('tab-settings');
         if (tabPropsBtn) tabPropsBtn.click();
       }
@@ -2813,7 +2856,7 @@
       '.footer { margin-top: 26px; padding-top: 8px; border-top: 1px solid var(--gold); text-align: center; font-size: 8.5px; color: var(--gray); }' +
       '.page-break { break-before: page; page-break-before: always; }' +
       // Impresión compacta: que la ficha quepa en ~3 hojas carta
-      '@media print { html { background: #fff; } body { padding: 0; margin: 0; max-width: none; box-shadow: none; font-size: 9.5px; line-height: 1.35; } .toolbar { display: none; }' +
+      '@media print { html { background: #fff; } body { padding: 0; margin: 0; max-width: none; box-shadow: none; font-size: 9.5px; line-height: 1.35; } .toolbar, .no-print { display: none !important; }' +
         ' .letterhead { padding-bottom: 8px; } .brand img { width: 46px; height: 46px; } .qr svg { width: 100px; height: 100px; }' +
         ' .hero { margin: 8px 0 8px; } .hero h1 { font-size: 20px; } .cards { gap: 6px; margin-bottom: 10px; } .card { padding: 5px 8px; }' +
         ' .section { margin-top: 10px; } .section h2 { font-size: 13px; margin-bottom: 6px; }' +
@@ -3075,20 +3118,29 @@
       html += '<tr class="vacia"><td>' + renglon('') + '</td><td>' + renglon('Nombre:') + renglon('Tel.:') + '</td><td>' + renglon('Llega:') + renglon('Inicia:') + renglon('Termina:') + '</td><td>' + renglon('') + renglon('') + '</td></tr>';
     }
     html += '</tbody></table>';
-    // Sub-bloque "Lo que trae el anfitrión" (data.aportaAnfitrion): solo si hay contenido
+    // Sub-bloque "Lo que trae el anfitrión" (data.aportaAnfitrion): solo aprobados en la ficha;
+    // pendientes solo en la vista previa del planner (no-print)
     var ap = (data.aportaAnfitrion && typeof data.aportaAnfitrion === 'object') ? data.aportaAnfitrion : null;
     if (ap) {
-      var apServs = (Array.isArray(ap.servicios) ? ap.servicios : []).filter(function (s) {
-        return s && (s.servicio || s.proveedor || s.telefono || s.llegada || s.hora || s.fin || s.notas);
+      var esAprobAp = function (x) { return !!(x && x.estado === 'aprobado' && !x.quitar); };
+      var esPendAp = function (x) { return !!(x && (x.quitar || !x.estado || x.estado === 'pendiente')); };
+      var allApServs = (Array.isArray(ap.servicios) ? ap.servicios : []).filter(function (s) {
+        return s && (s.servicio || s.proveedor || s.telefono || s.llegada || s.hora || s.fin || s.notas || s.quitar);
       });
+      var apServs = allApServs.filter(esAprobAp);
       var apAl = ap.alimentos && typeof ap.alimentos === 'object' ? ap.alimentos : {};
-      var tieneApAl = !!(apAl.tipo || apAl.descripcion || apAl.hora || apAl.fin || apAl.notas);
+      var hayApAl = !!(apAl.tipo || apAl.descripcion || apAl.hora || apAl.fin || apAl.notas || apAl.quitar);
+      var tieneApAl = hayApAl && esAprobAp(apAl);
       var apBeb = ap.bebidas && typeof ap.bebidas === 'object' ? ap.bebidas : {};
-      var tieneApBeb = !!(apBeb.descripcion || apBeb.notas);
-      var apIns = (Array.isArray(ap.insumos) ? ap.insumos : []).filter(function (x) {
-        return x && (x.insumo || x.cantidad || x.notas);
+      var hayApBeb = !!(apBeb.descripcion || apBeb.notas || apBeb.quitar);
+      var tieneApBeb = hayApBeb && esAprobAp(apBeb);
+      var allApIns = (Array.isArray(ap.insumos) ? ap.insumos : []).filter(function (x) {
+        return x && (x.insumo || x.cantidad || x.notas || x.quitar);
       });
-      if (apServs.length || tieneApAl || tieneApBeb || apIns.length) {
+      var apIns = allApIns.filter(esAprobAp);
+      var apArchivos = (Array.isArray(ap.archivos) ? ap.archivos : []).filter(function (f) { return f && f.url; });
+
+      if (apServs.length || tieneApAl || tieneApBeb || apIns.length || (isPlanner && apArchivos.length)) {
         html += '<div class="mod largo" style="margin-top:8px"><h3>Lo que trae el anfitrión</h3>';
         if (apServs.length) {
           html += '<div class="fila"><div class="k">Servicios / amenidades</div><div class="v">' + apServs.map(function (s) {
@@ -3125,7 +3177,62 @@
             ].filter(Boolean).join(' · ') + '</div>';
           }).join('') + '</div></div>';
         }
+        if (isPlanner && apArchivos.length) {
+          html += '<div class="fila"><div class="k">Archivos del anfitrión</div><div class="v">' + apArchivos.map(function (f) {
+            return '<div>• <a href="' + esc(f.url) + '" target="_blank" rel="noopener">' + esc(f.nombre || 'Archivo') + '</a>' +
+              (f.revisado ? ' <span class="muted">(revisado)</span>' : ' <span class="muted">(por revisar)</span>') + '</div>';
+          }).join('') + '</div></div>';
+        }
         html += '</div>';
+      }
+
+      // Pendientes por aprobar: solo en vista previa del planner, nunca en la ficha impresa
+      if (isPlanner) {
+        var pendServs = allApServs.filter(esPendAp);
+        var pendAl = hayApAl && esPendAp(apAl);
+        var pendBeb = hayApBeb && esPendAp(apBeb);
+        var pendIns = allApIns.filter(esPendAp);
+        var pendArch = apArchivos.filter(function (f) { return !f.revisado; });
+        if (pendServs.length || pendAl || pendBeb || pendIns.length || pendArch.length) {
+          html += '<div class="mod largo no-print" style="margin-top:8px;border-color:#d97706;background:#fffbeb">' +
+            '<h3 style="border-left-color:#d97706;background:#fef3c7">Por aprobar · sugerencias del anfitrión (no se imprime)</h3>';
+          if (pendServs.length) {
+            html += '<div class="fila"><div class="k">Servicios</div><div class="v">' + pendServs.map(function (s) {
+              var hor = [s.hora && h12(s.hora), s.fin && h12(s.fin)].filter(Boolean).join(' – ');
+              return '<div>• ' + (s.quitar ? '<b>[Solicita quitar]</b> ' : '') + [
+                s.servicio && '<b>' + esc(s.servicio) + '</b>',
+                s.proveedor && esc(s.proveedor),
+                s.llegada && ('Llega ' + esc(h12(s.llegada))),
+                hor && ('Horario ' + esc(hor)),
+                s.notas && esc(s.notas)
+              ].filter(Boolean).join(' · ') + '</div>';
+            }).join('') + '</div></div>';
+          }
+          if (pendAl) {
+            var horAlP = [apAl.hora && h12(apAl.hora), apAl.fin && h12(apAl.fin)].filter(Boolean).join(' – ');
+            html += '<div class="fila"><div class="k">Alimentos</div><div class="v">' +
+              (apAl.quitar ? '<div><b>[Solicita quitar]</b></div>' : '') +
+              '<div>' + [apAl.tipo && '<b>' + esc(apAl.tipo) + '</b>', horAlP && ('Horario ' + esc(horAlP))].filter(Boolean).join(' · ') + '</div>' +
+              (apAl.descripcion ? '<div>' + esc(apAl.descripcion) + '</div>' : '') + '</div></div>';
+          }
+          if (pendBeb) {
+            html += '<div class="fila"><div class="k">Bebidas</div><div class="v">' +
+              (apBeb.quitar ? '<div><b>[Solicita quitar]</b></div>' : '') +
+              (apBeb.descripcion ? '<div>' + esc(apBeb.descripcion) + '</div>' : '') + '</div></div>';
+          }
+          if (pendIns.length) {
+            html += '<div class="fila"><div class="k">Insumos</div><div class="v">' + pendIns.map(function (x) {
+              return '<div>• ' + (x.quitar ? '<b>[Solicita quitar]</b> ' : '') +
+                [x.insumo && '<b>' + esc(x.insumo) + '</b>', x.cantidad && esc(x.cantidad), x.notas && esc(x.notas)].filter(Boolean).join(' · ') + '</div>';
+            }).join('') + '</div></div>';
+          }
+          if (pendArch.length) {
+            html += '<div class="fila"><div class="k">Archivos por revisar</div><div class="v">' + pendArch.map(function (f) {
+              return '<div>• <a href="' + esc(f.url) + '" target="_blank" rel="noopener">' + esc(f.nombre || 'Archivo') + '</a></div>';
+            }).join('') + '</div></div>';
+          }
+          html += '</div>';
+        }
       }
     }
     html += '</section>';

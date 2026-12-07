@@ -437,36 +437,88 @@
     if (invitados && !conLista) pendientes.push('Falta definir cuántas sillas va en cada mesa: depende de la lista de invitados.');
     // Lo que el anfitrión tiene que afinar (también lo ve en su minuto a minuto)
     (d.pendientesAnfitrion || []).forEach(function (p) { if (p) pendientes.push('Con el anfitrión: ' + p); });
-    // Lo que trae el anfitrión (data.aportaAnfitrion): horarios faltantes o servicios aún sin pasar al minuto a minuto
+    // Lo que trae el anfitrión (data.aportaAnfitrion): sugerencias por aprobar, horarios faltantes de aprobados y revisión en el plano
     var aporta = d.aportaAnfitrion && typeof d.aportaAnfitrion === 'object' ? d.aportaAnfitrion : null;
+    var aportaIdsActivos = {};
+    var horaAporta = function (h) {
+      var t = String(h || '').trim();
+      if (!t) return '';
+      return (window.PEGEventos && window.PEGEventos.hora12) ? window.PEGEventos.hora12(t) : t;
+    };
     if (aporta) {
-      var minActs = (d.minuto || []).map(function (m) { return norm(m && m.actividad); });
-      var fmtHora12 = function (h) {
-        var m = /^(\d{1,2}):(\d{2})/.exec(String(h || '').trim());
-        if (!m) return String(h || '').trim();
-        var H = parseInt(m[1], 10);
-        return ((H % 12) || 12) + ':' + m[2] + ' ' + (H < 12 ? 'AM' : 'PM');
-      };
       (Array.isArray(aporta.servicios) ? aporta.servicios : []).forEach(function (s) {
         if (!s || typeof s !== 'object') return;
+        var srvN = norm(s.servicio);
         var nom = String(s.servicio || s.proveedor || '').trim();
-        if (!nom) return;
-        var hora = String(s.hora || '').trim();
-        if (!hora) {
-          pendientes.push('Del anfitrión: ' + nom + ' — falta la hora (y de llegada/instalación)');
-        } else {
-          var nomN = norm(nom);
-          var enMinuto = minActs.some(function (a) { return a && a.indexOf(nomN) > -1; });
-          if (!enMinuto) {
-            pendientes.push('Del anfitrión: ' + nom + ' a las ' + fmtHora12(hora) + ' — agregarlo al minuto a minuto');
+        if (!nom && !s.quitar) return;
+        var est = s.estado || 'pendiente';
+        if (est === 'aprobado' && !s.quitar) {
+          if (srvN) aportaIdsActivos[srvN] = true;
+          if (!String(s.hora || '').trim()) {
+            pendientes.push('Del anfitrión: ' + nom + ' — falta la hora (y de llegada/instalación)');
           }
+        } else if (s.quitar) {
+          if (srvN) aportaIdsActivos[srvN] = true;
+          pendientes.push('Aprobar sugerencia del anfitrión: quitar ' + (nom || 'servicio'));
+        } else if (est === 'pendiente') {
+          var hr = horaAporta(s.hora);
+          pendientes.push('Aprobar sugerencia del anfitrión: ' + nom + (hr ? ' (' + hr + ')' : ''));
         }
       });
       var al = aporta.alimentos && typeof aporta.alimentos === 'object' ? aporta.alimentos : null;
-      if (al && (String(al.tipo || '').trim() || String(al.descripcion || '').trim()) && !String(al.hora || '').trim()) {
-        pendientes.push('Del anfitrión: alimentos — falta horario');
+      var hayAl = !!(al && (String(al.tipo || '').trim() || String(al.descripcion || '').trim() || String(al.hora || '').trim() || String(al.fin || '').trim() || String(al.notas || '').trim()));
+      if (al && (hayAl || al.quitar)) {
+        var estAl = al.estado || 'pendiente';
+        if (estAl === 'aprobado' && !al.quitar) {
+          if ((String(al.tipo || '').trim() || String(al.descripcion || '').trim()) && !String(al.hora || '').trim()) {
+            pendientes.push('Del anfitrión: alimentos — falta horario');
+          }
+        } else if (al.quitar) {
+          pendientes.push('Aprobar sugerencia del anfitrión: quitar Alimentos');
+        } else if (estAl === 'pendiente') {
+          var hrAl = horaAporta(al.hora);
+          var lblAl = 'Alimentos' + (String(al.tipo || '').trim() ? ' — ' + String(al.tipo).trim() : '');
+          pendientes.push('Aprobar sugerencia del anfitrión: ' + lblAl + (hrAl ? ' (' + hrAl + ')' : ''));
+        }
       }
+      var beb = aporta.bebidas && typeof aporta.bebidas === 'object' ? aporta.bebidas : null;
+      var hayBeb = !!(beb && (String(beb.descripcion || '').trim() || String(beb.notas || '').trim()));
+      if (beb && (hayBeb || beb.quitar)) {
+        var estBeb = beb.estado || 'pendiente';
+        if (beb.quitar) {
+          pendientes.push('Aprobar sugerencia del anfitrión: quitar Bebidas');
+        } else if (estBeb === 'pendiente') {
+          pendientes.push('Aprobar sugerencia del anfitrión: Bebidas');
+        }
+      }
+      (Array.isArray(aporta.insumos) ? aporta.insumos : []).forEach(function (it) {
+        if (!it || typeof it !== 'object') return;
+        var nomI = String(it.insumo || '').trim();
+        if (!nomI && !it.quitar) return;
+        var estI = it.estado || 'pendiente';
+        if (it.quitar) {
+          pendientes.push('Aprobar sugerencia del anfitrión: quitar ' + (nomI || 'insumo'));
+        } else if (estI === 'pendiente') {
+          pendientes.push('Aprobar sugerencia del anfitrión: ' + nomI + (it.cantidad ? ' (' + String(it.cantidad).trim() + ')' : ''));
+        }
+      });
+      (Array.isArray(aporta.archivos) ? aporta.archivos : []).forEach(function (f) {
+        if (f && f.url && !f.revisado) {
+          pendientes.push('El anfitrión subió ' + (f.nombre || 'un archivo') + ': revisa y pásalo al minuto');
+        }
+      });
     }
+    // Elementos del plano ligados al anfitrión (se revisan sobre todos los elementos, incluidos los proveeOtro)
+    var allElements = (d.layout && d.layout.elements) || [];
+    allElements.forEach(function (el) {
+      if (!el || typeof el !== 'object') return;
+      if (el.porRevisar) {
+        pendientes.push('Revisar en el plano: ' + (el.name || el.type || 'Elemento') + ' — lo agregó el anfitrión; elige su lugar, modelo 3D y cómo se ve en el croquis');
+      } else if (el.aportaId && !aportaIdsActivos[norm(el.aportaId)]) {
+        var srvLabel = String(el.name || el.aportaId).replace(/\s*\(\d{1,2}:\d{2}\s*[AP]M\)\s*$/i, '').trim() || el.aportaId;
+        pendientes.push('El anfitrión quitó «' + srvLabel + '»: revisa si se elimina del plano');
+      }
+    });
     if (copasSinReparto) pendientes.push('Copas: hay mesas con dos copas sin reparto definido; se calculó mitad y mitad (una copa por lugar). Indica en la mesa cuántos lugares llevan la copa 1.');
     return { items: items, pendientes: pendientes, lugares: L };
   }

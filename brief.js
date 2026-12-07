@@ -862,12 +862,80 @@
     });
   }
 
-  // Normaliza data.aportaAnfitrion antes de guardar
-  function normalizarAportaAnfitrion(raw) {
+  // ── Flujo de aprobación para data.aportaAnfitrion ──
+  var APORTA_ESTADOS = { pendiente: 1, aprobado: 1, rechazado: 1 };
+  function aportaEstado(item) {
+    if (!item || typeof item !== 'object') return 'pendiente';
+    if (item.quitar) return 'pendiente';
+    return APORTA_ESTADOS[item.estado] ? item.estado : 'pendiente';
+  }
+  function aportaAprobado(item) {
+    return !!(item && item.estado === 'aprobado' && !item.quitar);
+  }
+  function aportaTieneServicio(s) {
+    return !!(s && (s.servicio || s.proveedor || s.telefono || s.llegada || s.hora || s.fin || s.notas));
+  }
+  function aportaTieneAlimentos(al) {
+    return !!(al && (al.tipo || al.descripcion || al.hora || al.fin || al.notas));
+  }
+  function aportaTieneBebidas(beb) {
+    return !!(beb && (beb.descripcion || beb.notas));
+  }
+  function aportaTieneInsumo(it) {
+    return !!(it && (it.insumo || it.cantidad || it.notas));
+  }
+  function contarPendientesAporta(ap) {
+    if (!ap || typeof ap !== 'object') return 0;
+    var n = 0;
+    (Array.isArray(ap.servicios) ? ap.servicios : []).forEach(function (s) {
+      if (!s || (!aportaTieneServicio(s) && !s.quitar)) return;
+      if (s.quitar || aportaEstado(s) === 'pendiente') n++;
+    });
+    var al = ap.alimentos && typeof ap.alimentos === 'object' ? ap.alimentos : null;
+    if (al && (aportaTieneAlimentos(al) || al.quitar) && (al.quitar || aportaEstado(al) === 'pendiente')) n++;
+    var beb = ap.bebidas && typeof ap.bebidas === 'object' ? ap.bebidas : null;
+    if (beb && (aportaTieneBebidas(beb) || beb.quitar) && (beb.quitar || aportaEstado(beb) === 'pendiente')) n++;
+    (Array.isArray(ap.insumos) ? ap.insumos : []).forEach(function (it) {
+      if (!it || (!aportaTieneInsumo(it) && !it.quitar)) return;
+      if (it.quitar || aportaEstado(it) === 'pendiente') n++;
+    });
+    (Array.isArray(ap.archivos) ? ap.archivos : []).forEach(function (f) {
+      if (f && f.url && !f.revisado) n++;
+    });
+    return n;
+  }
+  function _nuevoAportaId(pref) {
+    return pref + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+  function _igualesCamposAporta(a, b, keys) {
+    return keys.every(function (k) {
+      return String((a && a[k]) || '').trim() === String((b && b[k]) || '').trim();
+    });
+  }
+  function _copiarMetaEstadoAporta(dst, src) {
+    dst.estado = (src && APORTA_ESTADOS[src.estado]) ? src.estado : 'pendiente';
+    if (src && src.nota) dst.nota = String(src.nota).trim();
+    if (src && src.revisado) dst.revisado = String(src.revisado);
+    if (src && src.quitar) { dst.quitar = true; dst.estado = 'pendiente'; }
+  }
+
+  // Normaliza data.aportaAnfitrion antes de guardar comparando contra lo ya guardado en BD (prev):
+  // todo elemento nuevo o editado vuelve a estado 'pendiente'; quitar uno aprobado genera solicitud (quitar: true).
+  function normalizarAportaAnfitrion(raw, prev) {
     raw = raw && typeof raw === 'object' ? raw : {};
-    var servs = (Array.isArray(raw.servicios) ? raw.servicios : []).map(function (s) {
+    prev = prev && typeof prev === 'object' ? prev : {};
+    var SERV_KEYS = ['servicio', 'proveedor', 'telefono', 'llegada', 'hora', 'fin', 'notas'];
+    var AL_KEYS = ['tipo', 'descripcion', 'hora', 'fin', 'notas'];
+    var BEB_KEYS = ['descripcion', 'notas'];
+    var INS_KEYS = ['insumo', 'cantidad', 'notas'];
+
+    var prevServs = Array.isArray(prev.servicios) ? prev.servicios : [];
+    var usadosS = {};
+    var servs = [];
+    (Array.isArray(raw.servicios) ? raw.servicios : []).forEach(function (s) {
       s = s || {};
-      return {
+      var clean = {
+        _id: String(s._id || '').trim(),
         servicio: String(s.servicio || '').trim(),
         proveedor: String(s.proveedor || '').trim(),
         telefono: String(s.telefono || '').trim(),
@@ -876,50 +944,197 @@
         fin: String(s.fin || '').trim(),
         notas: String(s.notas || '').trim()
       };
-    }).filter(function (s) {
-      return s.servicio || s.proveedor || s.telefono || s.llegada || s.hora || s.fin || s.notas;
+      if (!aportaTieneServicio(clean) && !s.quitar) return;
+      var matchIdx = -1;
+      if (clean._id) {
+        for (var i = 0; i < prevServs.length; i++) {
+          if (!usadosS[i] && prevServs[i] && prevServs[i]._id === clean._id) { matchIdx = i; break; }
+        }
+      }
+      if (matchIdx < 0 && typeof s._origIdx === 'number' && s._origIdx >= 0 && prevServs[s._origIdx] && !usadosS[s._origIdx]) {
+        matchIdx = s._origIdx;
+      }
+      if (matchIdx < 0) {
+        for (var j = 0; j < prevServs.length; j++) {
+          if (!usadosS[j] && prevServs[j] && _igualesCamposAporta(clean, prevServs[j], SERV_KEYS)) { matchIdx = j; break; }
+        }
+      }
+      var match = matchIdx >= 0 ? prevServs[matchIdx] : null;
+      if (matchIdx >= 0) usadosS[matchIdx] = true;
+      if (!clean._id) clean._id = (match && match._id) || _nuevoAportaId('as_');
+      if (match && s.quitar && (match.estado === 'aprobado' || match.quitar)) {
+        SERV_KEYS.forEach(function (k) { clean[k] = String(match[k] || '').trim(); });
+        clean.estado = 'pendiente';
+        clean.quitar = true;
+      } else if (match && _igualesCamposAporta(clean, match, SERV_KEYS)) {
+        _copiarMetaEstadoAporta(clean, match);
+      } else {
+        clean.estado = 'pendiente';
+      }
+      servs.push(clean);
     });
-    var al = raw.alimentos && typeof raw.alimentos === 'object' ? raw.alimentos : {};
+
+    var rawAl = raw.alimentos && typeof raw.alimentos === 'object' ? raw.alimentos : {};
+    var prevAl = prev.alimentos && typeof prev.alimentos === 'object' ? prev.alimentos : {};
     var alimentos = {
-      tipo: String(al.tipo || '').trim(),
-      descripcion: String(al.descripcion || '').trim(),
-      hora: String(al.hora || '').trim(),
-      fin: String(al.fin || '').trim(),
-      notas: String(al.notas || '').trim()
+      tipo: String(rawAl.tipo || '').trim(),
+      descripcion: String(rawAl.descripcion || '').trim(),
+      hora: String(rawAl.hora || '').trim(),
+      fin: String(rawAl.fin || '').trim(),
+      notas: String(rawAl.notas || '').trim()
     };
-    var beb = raw.bebidas && typeof raw.bebidas === 'object' ? raw.bebidas : {};
+    if (rawAl.quitar && (prevAl.estado === 'aprobado' || prevAl.quitar)) {
+      AL_KEYS.forEach(function (k) { alimentos[k] = String(prevAl[k] || '').trim(); });
+      alimentos.estado = 'pendiente';
+      alimentos.quitar = true;
+    } else if (!aportaTieneAlimentos(alimentos)) {
+      if (prevAl.estado === 'aprobado' || prevAl.quitar) {
+        AL_KEYS.forEach(function (k) { alimentos[k] = String(prevAl[k] || '').trim(); });
+        alimentos.estado = 'pendiente';
+        alimentos.quitar = true;
+      }
+    } else if (aportaTieneAlimentos(prevAl) && _igualesCamposAporta(alimentos, prevAl, AL_KEYS)) {
+      _copiarMetaEstadoAporta(alimentos, prevAl);
+    } else {
+      alimentos.estado = 'pendiente';
+    }
+
+    var rawBeb = raw.bebidas && typeof raw.bebidas === 'object' ? raw.bebidas : {};
+    var prevBeb = prev.bebidas && typeof prev.bebidas === 'object' ? prev.bebidas : {};
     var bebidas = {
-      descripcion: String(beb.descripcion || '').trim(),
-      notas: String(beb.notas || '').trim()
+      descripcion: String(rawBeb.descripcion || '').trim(),
+      notas: String(rawBeb.notas || '').trim()
     };
-    var insumos = (Array.isArray(raw.insumos) ? raw.insumos : []).map(function (it) {
+    if (rawBeb.quitar && (prevBeb.estado === 'aprobado' || prevBeb.quitar)) {
+      BEB_KEYS.forEach(function (k) { bebidas[k] = String(prevBeb[k] || '').trim(); });
+      bebidas.estado = 'pendiente';
+      bebidas.quitar = true;
+    } else if (!aportaTieneBebidas(bebidas)) {
+      if (prevBeb.estado === 'aprobado' || prevBeb.quitar) {
+        BEB_KEYS.forEach(function (k) { bebidas[k] = String(prevBeb[k] || '').trim(); });
+        bebidas.estado = 'pendiente';
+        bebidas.quitar = true;
+      }
+    } else if (aportaTieneBebidas(prevBeb) && _igualesCamposAporta(bebidas, prevBeb, BEB_KEYS)) {
+      _copiarMetaEstadoAporta(bebidas, prevBeb);
+    } else {
+      bebidas.estado = 'pendiente';
+    }
+
+    var prevIns = Array.isArray(prev.insumos) ? prev.insumos : [];
+    var usadosI = {};
+    var insumos = [];
+    (Array.isArray(raw.insumos) ? raw.insumos : []).forEach(function (it) {
       it = it || {};
-      return {
+      var clean = {
+        _id: String(it._id || '').trim(),
         insumo: String(it.insumo || '').trim(),
         cantidad: String(it.cantidad || '').trim(),
         notas: String(it.notas || '').trim()
       };
-    }).filter(function (it) {
-      return it.insumo || it.cantidad || it.notas;
+      if (!aportaTieneInsumo(clean) && !it.quitar) return;
+      var matchIdx = -1;
+      if (clean._id) {
+        for (var i = 0; i < prevIns.length; i++) {
+          if (!usadosI[i] && prevIns[i] && prevIns[i]._id === clean._id) { matchIdx = i; break; }
+        }
+      }
+      if (matchIdx < 0 && typeof it._origIdx === 'number' && it._origIdx >= 0 && prevIns[it._origIdx] && !usadosI[it._origIdx]) {
+        matchIdx = it._origIdx;
+      }
+      if (matchIdx < 0) {
+        for (var j = 0; j < prevIns.length; j++) {
+          if (!usadosI[j] && prevIns[j] && _igualesCamposAporta(clean, prevIns[j], INS_KEYS)) { matchIdx = j; break; }
+        }
+      }
+      var match = matchIdx >= 0 ? prevIns[matchIdx] : null;
+      if (matchIdx >= 0) usadosI[matchIdx] = true;
+      if (!clean._id) clean._id = (match && match._id) || _nuevoAportaId('ai_');
+      if (match && it.quitar && (match.estado === 'aprobado' || match.quitar)) {
+        INS_KEYS.forEach(function (k) { clean[k] = String(match[k] || '').trim(); });
+        clean.estado = 'pendiente';
+        clean.quitar = true;
+      } else if (match && _igualesCamposAporta(clean, match, INS_KEYS)) {
+        _copiarMetaEstadoAporta(clean, match);
+      } else {
+        clean.estado = 'pendiente';
+      }
+      insumos.push(clean);
     });
+
+    var prevArch = Array.isArray(prev.archivos) ? prev.archivos : [];
+    var archivos = (Array.isArray(raw.archivos) ? raw.archivos : []).map(function (f) {
+      f = f || {};
+      var url = String(f.url || '').trim();
+      if (!url) return null;
+      var path = String(f.path || '').trim();
+      var item = {
+        nombre: String(f.nombre || 'Archivo').trim(),
+        url: url,
+        path: path,
+        kb: parseInt(f.kb, 10) || 0,
+        subido: String(f.subido || new Date().toISOString())
+      };
+      var matchF = prevArch.find(function (pf) {
+        return pf && ((path && pf.path === path) || pf.url === url);
+      });
+      if (matchF && matchF.revisado) item.revisado = String(matchF.revisado);
+      return item;
+    }).filter(Boolean);
+
     return {
       servicios: servs,
       alimentos: alimentos,
       bebidas: bebidas,
       insumos: insumos,
+      archivos: archivos,
       actualizado: new Date().toISOString()
     };
   }
 
+  // Sube un PDF o imagen del anfitrión al bucket maquetador-fotos (<eventId>/aporta/<timestamp>_<safeName>)
+  var MAX_APORTA_BYTES = 10 * 1024 * 1024;
+  function subirArchivoAporta(file) {
+    if (!_event || !(_rolVista === 'anfitrion' || _isPlanner) || !client()) {
+      return Promise.reject(new Error('No está disponible la carga de archivos en este momento.'));
+    }
+    if (!file) return Promise.reject(new Error('Selecciona un archivo.'));
+    if (file.size > MAX_APORTA_BYTES) {
+      return Promise.reject(new Error('El archivo supera el límite de 10 MB.'));
+    }
+    var esValido = file.type === 'application/pdf' || /^image\//i.test(file.type || '') ||
+      /\.(pdf|png|jpe?g|webp|gif|heic)$/i.test(file.name || '');
+    if (!esValido) {
+      return Promise.reject(new Error('Solo se aceptan archivos PDF o imágenes.'));
+    }
+    var safeName = String(file.name || 'archivo')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-zA-Z0-9._-]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 80) || 'archivo';
+    var path = _event.id + '/aporta/' + Date.now() + '_' + safeName;
+    var contentType = file.type || (/\.pdf$/i.test(file.name || '') ? 'application/pdf' : 'application/octet-stream');
+    return client().storage.from(BUCKET).upload(path, file, { contentType: contentType }).then(function (res) {
+      if (res.error) throw res.error;
+      var pub = client().storage.from(BUCKET).getPublicUrl(path);
+      return {
+        nombre: String(file.name || safeName),
+        url: pub.data.publicUrl,
+        path: path,
+        kb: Math.max(1, Math.round(file.size / 1024)),
+        subido: new Date().toISOString()
+      };
+    });
+  }
+
   // Guardado de data.aportaAnfitrion desde el panel del anfitrión ("Servicios y alimentos que traemos").
   // Lee la versión más reciente del evento, fusiona SOLO data.aportaAnfitrion y guarda con saveNow(false, true)
-  // reutilizando el control updated_at y la sesión de contraseña del anfitrión.
+  // reutilizando el control updated_at y la sesión de contraseña del anfitrión. Nunca toca el plano ni otros datos.
   function guardarAportaAnfitrion(aporta) {
     if (!_event || !(_rolVista === 'anfitrion' || _isPlanner) || !client()) {
       return Promise.resolve('error');
     }
     var evId = _event.id;
-    var limpio = normalizarAportaAnfitrion(aporta);
     var previoData = _event.data;
     var previoUpdated = _event.updated_at;
     var previoPlano = _planoGuardado;
@@ -936,7 +1151,7 @@
       var freshData = Object.assign(emptyData(), fresh.data || {});
       freshData.montaje = Object.assign({ fotos: [] }, freshData.montaje || {});
       if (!Array.isArray(freshData.proveedores)) freshData.proveedores = [];
-      freshData.aportaAnfitrion = limpio;
+      freshData.aportaAnfitrion = normalizarAportaAnfitrion(aporta, freshData.aportaAnfitrion);
       _event.nombre = fresh.nombre;
       _event.fecha_evento = fresh.fecha_evento;
       _event.venue_id = fresh.venue_id;
@@ -1038,6 +1253,7 @@
       row.data = Object.assign(emptyData(), row.data || {});
       row.data.montaje = Object.assign({ fotos: [] }, row.data.montaje || {});
       if (!Array.isArray(row.data.proveedores)) row.data.proveedores = [];
+      var minutoCambio = syncMinuto(row.data);
       _event = row;
       _planoGuardado = JSON.parse(JSON.stringify(row.data.layout || null)); // como está en la base: contra esto se valida al guardar
       if (_capitan) { ajustarPermisoCapitan(); applyMode(); }
@@ -1047,8 +1263,12 @@
       _lastLayoutJson = window.App && window.App.getLayout ? JSON.stringify(window.App.getLayout()) : '';
       saveLocalCopy();
       updateEventBar();
-      if (_isPlanner && !_capitan) asegurarAccesos(row);
       setStatus(_isPlanner ? 'Guardado' : '', _isPlanner ? 'ok' : '');
+      if (_isPlanner && !_capitan) {
+        asegurarAccesos(row);
+        if (row.data.layout) sincronizarAportaPlano();
+        if (minutoCambio) scheduleSave();
+      }
       return row;
     });
   }
@@ -1110,6 +1330,145 @@
       var etqRol = { anfitrion: 'anfitriones', cliente: 'invitados', mesero: 'meseros', dj: 'DJ' };
       toast('Contraseñas del evento: ' + actuales.map(function (a) { return (etqRol[a.rol] || a.rol) + ' ' + a.clave; }).join(' · '), 'info');
     });
+  }
+
+  // ── Sincronizar servicios del anfitrión con el plano (solo planner, aditivo) ──
+  function normAportaId(s) {
+    return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+  }
+  function tipoElementoAporta(servicio) {
+    var t = normAportaId(servicio);
+    if (/toro/.test(t)) return 'mechanical_bull';
+    if (/elote|esquite/.test(t)) return 'cart_elotes';
+    if (/360/.test(t)) return 'photobooth_360';
+    if (/cabina inflable|inflable de fotos/.test(t)) return 'photobooth_inflatable';
+    if (/\bdj\b/.test(t)) return 'dj_booth';
+    if (/banda/.test(t)) return 'vendor_banda';
+    if (/mariachi/.test(t)) return 'vendor_mariachi';
+    if (/norte[n\u00f1]o/.test(t)) return 'vendor_norteno';
+    if (/chinelo/.test(t)) return 'vendor_chinelos';
+    if (/taquiza|tacos/.test(t)) return 'vendor_taquiza';
+    if (/paleta|helado|nieve/.test(t)) return 'vendor_paletas';
+    if (/letras/.test(t)) return 'giant_letters';
+    if (/saxo/.test(t)) return 'vendor_saxo';
+    if (/versatil/.test(t)) return 'vendor_versatil';
+    var palabras = t.split(/[^a-z0-9]+/).filter(function (w) { return w.length >= 5; });
+    var cat = window.ELEMENTS_CATALOG || [];
+    for (var i = 0; i < palabras.length; i++) {
+      var pal = palabras[i];
+      var found = cat.find(function (c) {
+        if (!c || c.bodega || c.type === 'table_imperial') return false;
+        if (c.category === 'accesos' || /^(terrain|salon|salon_carpa|parking|street|garden|terrace|pool|chapel|waterfall|lobby_reception|dressing_room|kitchen|lake)$/.test(c.type)) return false;
+        return normAportaId(c.name).indexOf(pal) > -1;
+      });
+      if (found) return found.type;
+    }
+    return 'vendor_generic';
+  }
+  function sincronizarAportaPlano() {
+    if (!_event || !_isPlanner) return 0;
+    if (!_event.data || !_event.data.layout) return 0;
+    var ap = _event.data.aportaAnfitrion;
+    var servs = ap && Array.isArray(ap.servicios) ? ap.servicios : [];
+    var app = window.App;
+    if (!app || !app.addElement || !app.getState || !app.getLayout) return 0;
+    var st = app.getState();
+    if (!st || !Array.isArray(st.elements)) return 0;
+    var terrain = st.terrain || { w: 50, h: 40 };
+    var tw = parseFloat(terrain.w) || 50;
+    var th = parseFloat(terrain.h) || 40;
+
+    // Solo se quitan elementos creados por el anfitrión (con aportaId) que sigan con porRevisar === true
+    // cuando su servicio fue eliminado (aprobado quitar) o rechazado. Nunca se tocan elementos sin aportaId
+    // ni elementos que el planner ya revisó (sin porRevisar).
+    var mantenerIds = {};
+    servs.forEach(function (s) {
+      if (!s || typeof s !== 'object') return;
+      if (s.estado === 'rechazado') return;
+      var srv = String(s.servicio || '').trim();
+      var idNorm = normAportaId(srv);
+      if (idNorm) mantenerIds[idNorm] = true;
+    });
+    var eliminados = 0;
+    for (var ri = st.elements.length - 1; ri >= 0; ri--) {
+      var elEx = st.elements[ri];
+      if (!elEx || !elEx.aportaId || elEx.porRevisar !== true) continue;
+      if (!mantenerIds[normAportaId(elEx.aportaId)]) {
+        st.elements.splice(ri, 1);
+        eliminados++;
+      }
+    }
+
+    // Caja envolvente de elementos no estructurales (del evento) para colocar nuevos afuera a la derecha
+    var evEls = st.elements.filter(function (e) {
+      return e && !e.bg2d && e.category !== 'estructuras' && e.category !== 'accesos';
+    });
+    var maxX = -Infinity, minY = Infinity;
+    evEls.forEach(function (e) {
+      var hw = (parseFloat(e.w) || 1) / 2;
+      var hh = (parseFloat(e.h) || 1) / 2;
+      if (e.x + hw > maxX) maxX = e.x + hw;
+      if (e.y - hh < minY) minY = e.y - hh;
+    });
+    var baseX, baseY;
+    if (isFinite(maxX) && isFinite(minY)) {
+      baseX = maxX + 3;
+      baseY = minY;
+    } else {
+      var salon = st.elements.find(function (e) { return e && (e.type === 'salon' || e.type === 'salon_carpa'); });
+      baseX = salon ? (salon.x + (salon.w || 10) / 2 + 3) : (tw * 0.75);
+      baseY = salon ? (salon.y - (salon.h || 10) / 2) : Math.max(3, th * 0.2);
+    }
+
+    // Solo servicios aprobados (estado === 'aprobado' y no quitar) agregan elementos al plano
+    var agregados = 0;
+    servs.forEach(function (s) {
+      if (!aportaAprobado(s)) return;
+      var srv = String(s.servicio || '').trim();
+      if (!srv) return;
+      var idNorm = normAportaId(srv);
+      if (!idNorm) return;
+      if (st.elements.some(function (e) { return e && e.aportaId === idNorm; })) return;
+
+      var tipo = tipoElementoAporta(srv);
+      var catEntry = window.getCatalogEntry ? window.getCatalogEntry(tipo) : null;
+      if (!catEntry) {
+        tipo = 'vendor_generic';
+        catEntry = window.getCatalogEntry ? window.getCatalogEntry(tipo) : null;
+      }
+      var cw = (catEntry && catEntry.defaultW) || 3;
+      var ch = (catEntry && catEntry.defaultH) || 3;
+      var minXClamp = Math.min(tw / 2, cw / 2 + 0.5);
+      var maxXClamp = Math.max(minXClamp, tw - cw / 2 - 0.5);
+      var minYClamp = Math.min(th / 2, ch / 2 + 0.5);
+      var maxYClamp = Math.max(minYClamp, th - ch / 2 - 0.5);
+      var x = Math.round(Math.min(Math.max(baseX, minXClamp), maxXClamp) * 10) / 10;
+      var y = Math.round(Math.min(Math.max(baseY + agregados * 4, minYClamp), maxYClamp) * 10) / 10;
+
+      var el = app.addElement(tipo, x, y);
+      if (!el) return;
+      var hora = String(s.hora || '').trim();
+      el.name = srv + (hora ? ' (' + hora12(hora) + ')' : '');
+      el.aportaId = idNorm;
+      el.porRevisar = true;
+      el.proveeOtro = 'Anfitriones';
+      if (!/^table_|^lounge_set$/.test(el.type)) delete el.mesaConfig;
+      agregados++;
+    });
+
+    if (agregados > 0 || eliminados > 0) {
+      if (app.deselectAll) app.deselectAll();
+      if (app.refresh) app.refresh();
+      if (app.updateCounters) app.updateCounters();
+      _lastLayoutJson = JSON.stringify(app.getLayout());
+      _event.data.layout = JSON.parse(_lastLayoutJson);
+      scheduleSave();
+      var msgs = [];
+      if (agregados > 0) msgs.push('se agregaron ' + agregados + ' elemento' + (agregados === 1 ? '' : 's') + ' del anfitrión al plano (por revisar)');
+      if (eliminados > 0) msgs.push('se quitaron ' + eliminados + ' elemento' + (eliminados === 1 ? '' : 's') + ' sin revisar');
+      toast('Plano actualizado: ' + msgs.join(' y ') + '.', 'info');
+    }
+    return agregados + eliminados;
   }
 
   // Ningún evento se crea sin su fecha: se pide antes de crearlo (Cancelar = no se crea)
@@ -1295,6 +1654,15 @@
       return '<span class="ev-chip ' + (m.ok ? 'ok' : m.pct >= 50 ? 'gold' : 'danger') + '">' + esc(m.nombre) + ': ' + esc(m.txt) + '</span>';
     }).join('') + '</div>';
 
+    var nPendAporta = contarPendientesAporta(ev && ev.data && ev.data.aportaAnfitrion);
+    var aportaBanner = nPendAporta > 0 ? (
+      '<div class="aporta-pend-banner">' +
+        '<div class="aporta-pend-txt"><span class="cond-tag tag-gold">Anfitrión</span> ' +
+          '<strong>' + nPendAporta + ' sugerencia' + (nPendAporta === 1 ? '' : 's') + ' del anfitrión por aprobar</strong></div>' +
+        '<button type="button" class="event-btn active" data-w="aporta-revisar"><i class="fa-solid fa-check-double"></i> Revisar y aprobar</button>' +
+      '</div>'
+    ) : '';
+
     var itemsHtml = lista.length
       ? '<ul class="cond-lista cap-cond-lista">' + lista.map(function (f) {
           return '<li><span class="cond-tag tag-' + f.cls + '">' + esc(f.tipo) + '</span> <span>' + esc(f.txt) + '</span></li>';
@@ -1312,10 +1680,11 @@
     return '<section class="cap-condensado">' +
       avisoBodega +
       '<div class="cap-cond-head">' +
-        '<h3><i class="fa-solid fa-clipboard-list"></i> Condensado del evento (' + lista.length + ' punto(s) por atender · ' + d.score + '% listo)</h3>' +
+        '<h3><i class="fa-solid fa-clipboard-list"></i> Condensado del evento (' + (lista.length + (nPendAporta > 0 ? 1 : 0)) + ' punto(s) por atender · ' + d.score + '% listo)</h3>' +
         '<span class="ev-pill pill-' + d.estado + ' urg-' + d.urgencia + '">' + esc(d.cuentaRegresiva) + '</span>' +
       '</div>' +
       modHtml +
+      aportaBanner +
       itemsHtml +
       '<div class="cap-cond-actions">' +
         '<button type="button" class="event-btn active" data-w="vale"><i class="fa-solid fa-clipboard-check"></i> Revisar vale de salida</button>' +
@@ -1375,6 +1744,7 @@
         else if (w === 'coord' && window.PEGCoordinacion) window.PEGCoordinacion.abrir();
         else if (w === 'vale' && window.PEGVale) window.PEGVale.abrir();
         else if (w === 'contingencia' && window.PEGContingencia) window.PEGContingencia.abrirModal();
+        else if (w === 'aporta-revisar') abrirRevisionAporta();
       };
     });
   }
@@ -2359,35 +2729,50 @@
     return html;
   }
 
+  function _chipEstadoAportaHtml(item) {
+    if (!item) return '';
+    if (item.quitar) return '<span class="aporta-chip chip-quitar">Quitar · en revisión</span>';
+    var est = aportaEstado(item);
+    if (est === 'aprobado') return '<span class="aporta-chip chip-ok">Aprobado ✓</span>';
+    if (est === 'rechazado') return '<span class="aporta-chip chip-no">No aprobado</span>';
+    return '<span class="aporta-chip chip-pend">Por aprobar</span>';
+  }
+  function _fmtFechaCorta(iso) {
+    if (!iso) return '';
+    try {
+      var dt = new Date(iso);
+      if (isNaN(dt.getTime())) return '';
+      return dt.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }) + ' ' +
+        dt.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+    } catch (e) { return ''; }
+  }
+
   function aportaAnfitrionResumenHtml(ap) {
     ap = ap && typeof ap === 'object' ? ap : {};
     var servs = (Array.isArray(ap.servicios) ? ap.servicios : []).filter(function (s) {
-      return s && (s.servicio || s.proveedor || s.telefono || s.llegada || s.hora || s.fin || s.notas);
+      return s && (aportaTieneServicio(s) || s.quitar);
     });
     var al = ap.alimentos && typeof ap.alimentos === 'object' ? ap.alimentos : {};
-    var tieneAl = !!(al.tipo || al.descripcion || al.hora || al.fin || al.notas);
+    var tieneAl = aportaTieneAlimentos(al) || !!al.quitar;
     var beb = ap.bebidas && typeof ap.bebidas === 'object' ? ap.bebidas : {};
-    var tieneBeb = !!(beb.descripcion || beb.notas);
+    var tieneBeb = aportaTieneBebidas(beb) || !!beb.quitar;
     var ins = (Array.isArray(ap.insumos) ? ap.insumos : []).filter(function (x) {
-      return x && (x.insumo || x.cantidad || x.notas);
+      return x && (aportaTieneInsumo(x) || x.quitar);
     });
-    var hayAlgo = servs.length || tieneAl || tieneBeb || ins.length;
-    var actTxt = '';
-    if (ap.actualizado) {
-      try {
-        var dt = new Date(ap.actualizado);
-        if (!isNaN(dt.getTime())) {
-          actTxt = ' · Actualizado ' + dt.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }) + ' ' +
-            dt.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
-        }
-      } catch (e) { /* noop */ }
-    }
+    var archs = (Array.isArray(ap.archivos) ? ap.archivos : []).filter(function (f) { return f && f.url; });
+    var hayAlgo = servs.length || tieneAl || tieneBeb || ins.length || archs.length;
+    var nPend = contarPendientesAporta(ap);
+    var actTxt = ap.actualizado ? (' · Actualizado ' + _fmtFechaCorta(ap.actualizado)) : '';
+    var btnRev = (_isPlanner && hayAlgo)
+      ? '<button type="button" class="event-btn' + (nPend > 0 ? ' active' : '') + ' aporta-btn-rev" id="btn-aporta-revisar">' +
+          '<i class="fa-solid fa-check-double"></i> ' + (nPend > 0 ? 'Revisar y aprobar (' + nPend + ')' : 'Revisar sugerencias') + '</button>'
+      : '';
     var html = '<div class="aporta-brief-box">' +
-      '<div class="aporta-brief-head"><strong><i class="fa-solid fa-utensils"></i> Lo que trae el anfitrión</strong>' +
-      (actTxt ? '<span class="aporta-brief-act">' + esc(actTxt) + '</span>' : '') + '</div>' +
-      '<p class="panel-hint" style="margin-bottom:8px">Lo captura el anfitrión desde su acceso; el planner lo pasa al minuto a minuto.</p>';
+      '<div class="aporta-brief-head"><div><strong><i class="fa-solid fa-utensils"></i> Lo que trae el anfitrión</strong>' +
+      (actTxt ? '<span class="aporta-brief-act">' + esc(actTxt) + '</span>' : '') + '</div>' + btnRev + '</div>' +
+      '<p class="panel-hint" style="margin-bottom:8px">Lo captura el anfitrión desde su acceso como sugerencias. Solo lo aprobado entra al minuto a minuto, al plano y a la ficha.</p>';
     if (!hayAlgo) {
-      html += '<p class="brief-empty">El anfitrión todavía no ha capturado servicios, alimentos, bebidas ni insumos.</p></div>';
+      html += '<p class="brief-empty">El anfitrión todavía no ha capturado servicios, alimentos, bebidas, insumos ni archivos.</p></div>';
       return html;
     }
     if (servs.length) {
@@ -2400,20 +2785,23 @@
         var hor = [s.hora && hora12(s.hora), s.fin && hora12(s.fin)].filter(Boolean).join(' – ');
         if (hor) partes.push('horario ' + esc(hor));
         if (s.notas) partes.push(esc(s.notas));
-        return '<li>' + partes.join(' · ') + '</li>';
+        return '<li>' + _chipEstadoAportaHtml(s) + ' ' + partes.join(' · ') +
+          (s.nota ? '<div class="aporta-brief-nota"><b>Nota Primavera:</b> ' + esc(s.nota) + '</div>' : '') + '</li>';
       }).join('') + '</ul></div>';
     }
     if (tieneAl) {
       var horAl = [al.hora && hora12(al.hora), al.fin && hora12(al.fin)].filter(Boolean).join(' – ');
-      html += '<div class="aporta-brief-sub"><b>Alimentos</b>' +
+      html += '<div class="aporta-brief-sub"><b>Alimentos</b> ' + _chipEstadoAportaHtml(al) +
         '<div>' + [al.tipo && '<strong>' + esc(al.tipo) + '</strong>', horAl && ('horario ' + esc(horAl))].filter(Boolean).join(' · ') + '</div>' +
         (al.descripcion ? '<div class="aporta-brief-pre">' + esc(al.descripcion) + '</div>' : '') +
-        (al.notas ? '<div class="aporta-brief-nota"><b>Notas:</b> ' + esc(al.notas) + '</div>' : '') + '</div>';
+        (al.notas ? '<div class="aporta-brief-nota"><b>Notas:</b> ' + esc(al.notas) + '</div>' : '') +
+        (al.nota ? '<div class="aporta-brief-nota"><b>Nota Primavera:</b> ' + esc(al.nota) + '</div>' : '') + '</div>';
     }
     if (tieneBeb) {
-      html += '<div class="aporta-brief-sub"><b>Bebidas</b>' +
+      html += '<div class="aporta-brief-sub"><b>Bebidas</b> ' + _chipEstadoAportaHtml(beb) +
         (beb.descripcion ? '<div class="aporta-brief-pre">' + esc(beb.descripcion) + '</div>' : '') +
-        (beb.notas ? '<div class="aporta-brief-nota"><b>Notas:</b> ' + esc(beb.notas) + '</div>' : '') + '</div>';
+        (beb.notas ? '<div class="aporta-brief-nota"><b>Notas:</b> ' + esc(beb.notas) + '</div>' : '') +
+        (beb.nota ? '<div class="aporta-brief-nota"><b>Nota Primavera:</b> ' + esc(beb.nota) + '</div>' : '') + '</div>';
     }
     if (ins.length) {
       html += '<div class="aporta-brief-sub"><b>Insumos que traen</b><ul>' + ins.map(function (it) {
@@ -2421,11 +2809,253 @@
         if (it.insumo) p.push('<strong>' + esc(it.insumo) + '</strong>');
         if (it.cantidad) p.push(esc(it.cantidad));
         if (it.notas) p.push(esc(it.notas));
-        return '<li>' + p.join(' · ') + '</li>';
+        return '<li>' + _chipEstadoAportaHtml(it) + ' ' + p.join(' · ') +
+          (it.nota ? '<div class="aporta-brief-nota"><b>Nota Primavera:</b> ' + esc(it.nota) + '</div>' : '') + '</li>';
+      }).join('') + '</ul></div>';
+    }
+    if (archs.length) {
+      html += '<div class="aporta-brief-sub"><b>Archivos del anfitrión</b><ul>' + archs.map(function (f) {
+        var chip = f.revisado
+          ? '<span class="aporta-chip chip-ok">Revisado ✓</span>'
+          : '<span class="aporta-chip chip-pend">Por revisar</span>';
+        var tam = f.kb ? (f.kb >= 1024 ? (f.kb / 1024).toFixed(1) + ' MB' : f.kb + ' KB') : '';
+        return '<li>' + chip + ' <a href="' + esc(f.url) + '" target="_blank" rel="noopener"><i class="fa-solid fa-file-pdf"></i> ' +
+          esc(f.nombre || 'Archivo') + '</a>' + (tam ? ' <span class="aporta-brief-act">(' + esc(tam) + ')</span>' : '') + '</li>';
       }).join('') + '</ul></div>';
     }
     html += '</div>';
     return html;
+  }
+
+  // ── Panel de revisión y aprobación de sugerencias del anfitrión (planner / capitán asignado) ──
+  var _revAportaModal = null;
+  function abrirRevisionAporta() {
+    if (!_event || !_isPlanner) {
+      toast('Solo el planner o coordinador asignado puede aprobar sugerencias.', 'warning');
+      return;
+    }
+    if (!_revAportaModal) {
+      _revAportaModal = document.createElement('div');
+      _revAportaModal.className = 'venue-picker-overlay aporta-rev-overlay';
+      _revAportaModal.addEventListener('click', function (e) {
+        if (e.target === _revAportaModal) _revAportaModal.remove();
+      });
+    }
+    document.body.appendChild(_revAportaModal);
+    pintarRevisionAporta();
+  }
+
+  function _aplicarCambioRevisionAporta() {
+    if (!_event) return;
+    syncMinuto(_event.data);
+    sincronizarAportaPlano();
+    scheduleSave();
+    if (_panel) renderPanel();
+  }
+
+  function pintarRevisionAporta() {
+    if (!_revAportaModal || !_revAportaModal.isConnected || !_event) return;
+    var scrollPos = _revAportaModal.querySelector('.aporta-body') ? _revAportaModal.querySelector('.aporta-body').scrollTop : 0;
+    var ap = (_event.data && _event.data.aportaAnfitrion && typeof _event.data.aportaAnfitrion === 'object') ? _event.data.aportaAnfitrion : {};
+    var servs = Array.isArray(ap.servicios) ? ap.servicios : [];
+    var al = ap.alimentos && typeof ap.alimentos === 'object' ? ap.alimentos : {};
+    var tieneAl = aportaTieneAlimentos(al) || !!al.quitar;
+    var beb = ap.bebidas && typeof ap.bebidas === 'object' ? ap.bebidas : {};
+    var tieneBeb = aportaTieneBebidas(beb) || !!beb.quitar;
+    var ins = Array.isArray(ap.insumos) ? ap.insumos : [];
+    var archs = (Array.isArray(ap.archivos) ? ap.archivos : []).filter(function (f) { return f && f.url; });
+    var nPend = contarPendientesAporta(ap);
+
+    function btnsHtml(item, tipo, idx) {
+      var attrs = ' data-rev-tipo="' + tipo + '"' + (idx != null ? ' data-rev-i="' + idx + '"' : '');
+      if (item.quitar) {
+        return '<div class="aporta-rev-actions">' +
+          '<button type="button" class="event-btn active" data-rev-act="aprobar-quitar"' + attrs + '><i class="fa-solid fa-trash-can"></i> Aprobar quitar</button>' +
+          '<button type="button" class="event-btn" data-rev-act="rechazar-quitar"' + attrs + '><i class="fa-solid fa-rotate-left"></i> No aprobar</button>' +
+        '</div>';
+      }
+      var yaAprob = aportaAprobado(item);
+      return '<div class="aporta-rev-actions">' +
+        '<button type="button" class="event-btn' + (yaAprob ? '' : ' active') + '" data-rev-act="aprobar"' + attrs + (yaAprob ? ' disabled' : '') + '><i class="fa-solid fa-check"></i> ' + (yaAprob ? 'Aprobado ✓' : 'Aprobar') + '</button>' +
+        '<button type="button" class="event-btn" data-rev-act="rechazar"' + attrs + '><i class="fa-solid fa-xmark"></i> No aprobar</button>' +
+      '</div>';
+    }
+    function metaHtml(item) {
+      var out = '';
+      if (item && item.nota) out += '<div class="aporta-nota-planner"><i class="fa-solid fa-comment-dots"></i> Nota enviada: ' + esc(item.nota) + '</div>';
+      if (item && item.revisado) out += '<div class="aporta-rev-fecha">Revisado ' + esc(_fmtFechaCorta(item.revisado)) + '</div>';
+      return out;
+    }
+
+    var body = '';
+    if (servs.length) {
+      body += '<section class="aporta-rev-sec"><h4><i class="fa-solid fa-star"></i> Servicios / amenidades externas</h4>';
+      servs.forEach(function (s, idx) {
+        if (!s || (!aportaTieneServicio(s) && !s.quitar)) return;
+        var hor = [s.hora && hora12(s.hora), s.fin && hora12(s.fin)].filter(Boolean).join(' – ');
+        body += '<div class="aporta-rev-card' + (s.quitar ? ' is-quitar' : '') + '">' +
+          '<div class="aporta-rev-card-head"><strong>' + esc(s.servicio || s.proveedor || ('Servicio ' + (idx + 1))) + '</strong>' + _chipEstadoAportaHtml(s) + '</div>' +
+          '<div class="aporta-rev-fields">' +
+            (s.proveedor ? '<div><span>Proveedor:</span> ' + esc(s.proveedor) + '</div>' : '') +
+            (s.telefono ? '<div><span>Teléfono:</span> <a href="tel:' + esc(s.telefono) + '">' + esc(s.telefono) + '</a></div>' : '') +
+            (s.llegada ? '<div><span>Llegada / instalación:</span> ' + esc(hora12(s.llegada)) + '</div>' : '') +
+            (hor ? '<div><span>Horario:</span> ' + esc(hor) + '</div>' : '') +
+            (s.notas ? '<div class="wide"><span>Notas:</span> ' + esc(s.notas) + '</div>' : '') +
+          '</div>' +
+          metaHtml(s) +
+          btnsHtml(s, 'serv', idx) +
+        '</div>';
+      });
+      body += '</section>';
+    }
+    if (tieneAl) {
+      var horAl = [al.hora && hora12(al.hora), al.fin && hora12(al.fin)].filter(Boolean).join(' – ');
+      body += '<section class="aporta-rev-sec"><h4><i class="fa-solid fa-plate-wheat"></i> Alimentos</h4>' +
+        '<div class="aporta-rev-card' + (al.quitar ? ' is-quitar' : '') + '">' +
+          '<div class="aporta-rev-card-head"><strong>' + esc(al.tipo || 'Alimentos') + '</strong>' + _chipEstadoAportaHtml(al) + '</div>' +
+          '<div class="aporta-rev-fields">' +
+            (al.tipo ? '<div><span>Tipo:</span> ' + esc(al.tipo) + '</div>' : '') +
+            (horAl ? '<div><span>Horario:</span> ' + esc(horAl) + '</div>' : '') +
+            (al.descripcion ? '<div class="wide"><span>Descripción:</span> ' + esc(al.descripcion) + '</div>' : '') +
+            (al.notas ? '<div class="wide"><span>Notas:</span> ' + esc(al.notas) + '</div>' : '') +
+          '</div>' +
+          metaHtml(al) +
+          btnsHtml(al, 'al', null) +
+        '</div></section>';
+    }
+    if (tieneBeb) {
+      body += '<section class="aporta-rev-sec"><h4><i class="fa-solid fa-champagne-glasses"></i> Bebidas</h4>' +
+        '<div class="aporta-rev-card' + (beb.quitar ? ' is-quitar' : '') + '">' +
+          '<div class="aporta-rev-card-head"><strong>Bebidas del anfitrión</strong>' + _chipEstadoAportaHtml(beb) + '</div>' +
+          '<div class="aporta-rev-fields">' +
+            (beb.descripcion ? '<div class="wide"><span>Descripción:</span> ' + esc(beb.descripcion) + '</div>' : '') +
+            (beb.notas ? '<div class="wide"><span>Notas:</span> ' + esc(beb.notas) + '</div>' : '') +
+          '</div>' +
+          metaHtml(beb) +
+          btnsHtml(beb, 'beb', null) +
+        '</div></section>';
+    }
+    if (ins.length) {
+      body += '<section class="aporta-rev-sec"><h4><i class="fa-solid fa-boxes-stacked"></i> Insumos que traen</h4>';
+      ins.forEach(function (it, idx) {
+        if (!it || (!aportaTieneInsumo(it) && !it.quitar)) return;
+        body += '<div class="aporta-rev-card' + (it.quitar ? ' is-quitar' : '') + '">' +
+          '<div class="aporta-rev-card-head"><strong>' + esc(it.insumo || ('Insumo ' + (idx + 1))) + '</strong>' + _chipEstadoAportaHtml(it) + '</div>' +
+          '<div class="aporta-rev-fields">' +
+            (it.cantidad ? '<div><span>Cantidad:</span> ' + esc(it.cantidad) + '</div>' : '') +
+            (it.notas ? '<div class="wide"><span>Notas:</span> ' + esc(it.notas) + '</div>' : '') +
+          '</div>' +
+          metaHtml(it) +
+          btnsHtml(it, 'ins', idx) +
+        '</div>';
+      });
+      body += '</section>';
+    }
+    if (archs.length) {
+      body += '<section class="aporta-rev-sec"><h4><i class="fa-solid fa-file-pdf"></i> Archivos subidos por el anfitrión</h4>';
+      (Array.isArray(ap.archivos) ? ap.archivos : []).forEach(function (f, idx) {
+        if (!f || !f.url) return;
+        var tam = f.kb ? (f.kb >= 1024 ? (f.kb / 1024).toFixed(1) + ' MB' : f.kb + ' KB') : '';
+        var chip = f.revisado
+          ? '<span class="aporta-chip chip-ok">Revisado ✓</span>'
+          : '<span class="aporta-chip chip-pend">Por revisar</span>';
+        body += '<div class="aporta-rev-card">' +
+          '<div class="aporta-rev-card-head">' +
+            '<a href="' + esc(f.url) + '" target="_blank" rel="noopener"><i class="fa-solid fa-arrow-up-right-from-square"></i> ' + esc(f.nombre || 'Archivo') + '</a>' +
+            chip +
+          '</div>' +
+          '<div class="aporta-rev-fields">' +
+            (tam ? '<div><span>Tamaño:</span> ' + esc(tam) + '</div>' : '') +
+            (f.subido ? '<div><span>Subido:</span> ' + esc(_fmtFechaCorta(f.subido)) + '</div>' : '') +
+          '</div>' +
+          (f.revisado ? '<div class="aporta-rev-fecha">Revisado ' + esc(_fmtFechaCorta(f.revisado)) + '</div>' : '') +
+          (!f.revisado ? '<div class="aporta-rev-actions"><button type="button" class="event-btn active" data-rev-act="revisar-arch" data-rev-i="' + idx + '"><i class="fa-solid fa-check"></i> Marcar como revisado</button></div>' : '') +
+        '</div>';
+      });
+      body += '</section>';
+    }
+    if (!body) {
+      body = '<p class="brief-empty" style="padding:14px 4px">El anfitrión aún no ha enviado sugerencias ni archivos para este evento.</p>';
+    }
+
+    _revAportaModal.innerHTML = '<div class="venue-picker inv-modal anf-modal aporta-rev-modal">' +
+      '<div class="venue-picker-head">' +
+        '<h2><i class="fa-solid fa-check-double"></i> Sugerencias del anfitrión · ' + esc(_event.nombre) + '</h2>' +
+        '<button type="button" class="venue-picker-close" title="Cerrar"><i class="fa-solid fa-xmark"></i></button>' +
+      '</div>' +
+      '<p class="staff-como anf-ayuda"><i class="fa-solid fa-circle-info"></i> ' +
+        (nPend > 0 ? '<strong>' + nPend + ' pendiente' + (nPend === 1 ? '' : 's') + ' por aprobar.</strong> ' : 'Todo está revisado. ') +
+        'Al aprobar un servicio o alimento se actualiza automáticamente el minuto a minuto, el plano y la ficha técnica.</p>' +
+      '<div class="aporta-body">' + body + '</div>' +
+    '</div>';
+
+    var bodyEl = _revAportaModal.querySelector('.aporta-body');
+    if (bodyEl && scrollPos) bodyEl.scrollTop = scrollPos;
+    _revAportaModal.querySelector('.venue-picker-close').onclick = function () { _revAportaModal.remove(); };
+
+    Array.prototype.forEach.call(_revAportaModal.querySelectorAll('[data-rev-act]'), function (btn) {
+      btn.onclick = function () {
+        if (!_event || !_isPlanner) return;
+        var act = btn.getAttribute('data-rev-act');
+        var tipo = btn.getAttribute('data-rev-tipo');
+        var idx = btn.hasAttribute('data-rev-i') ? parseInt(btn.getAttribute('data-rev-i'), 10) : -1;
+        var dAp = _event.data.aportaAnfitrion;
+        if (!dAp || typeof dAp !== 'object') return;
+        var nowIso = new Date().toISOString();
+
+        if (act === 'revisar-arch') {
+          if (!Array.isArray(dAp.archivos) || !dAp.archivos[idx]) return;
+          dAp.archivos[idx].revisado = nowIso;
+          _aplicarCambioRevisionAporta();
+          toast('Archivo marcado como revisado.', 'success');
+          pintarRevisionAporta();
+          return;
+        }
+
+        var target = tipo === 'serv' ? (dAp.servicios && dAp.servicios[idx])
+          : tipo === 'ins' ? (dAp.insumos && dAp.insumos[idx])
+          : tipo === 'al' ? dAp.alimentos
+          : tipo === 'beb' ? dAp.bebidas : null;
+        if (!target) return;
+
+        if (act === 'aprobar') {
+          target.estado = 'aprobado';
+          delete target.quitar;
+          delete target.nota;
+          target.revisado = nowIso;
+          _aplicarCambioRevisionAporta();
+          toast('Sugerencia aprobada. Minuto y plano actualizados.', 'success');
+        } else if (act === 'rechazar') {
+          var nota = prompt('Nota opcional para el anfitrión (motivo o indicación):', target.nota || '');
+          if (nota === null) return;
+          target.estado = 'rechazado';
+          delete target.quitar;
+          target.revisado = nowIso;
+          if (nota.trim()) target.nota = nota.trim();
+          else delete target.nota;
+          _aplicarCambioRevisionAporta();
+          toast('Marcado como no aprobado.', 'info');
+        } else if (act === 'aprobar-quitar') {
+          if (tipo === 'serv' && Array.isArray(dAp.servicios)) dAp.servicios.splice(idx, 1);
+          else if (tipo === 'ins' && Array.isArray(dAp.insumos)) dAp.insumos.splice(idx, 1);
+          else if (tipo === 'al') dAp.alimentos = { tipo: '', descripcion: '', hora: '', fin: '', notas: '' };
+          else if (tipo === 'beb') dAp.bebidas = { descripcion: '', notas: '' };
+          _aplicarCambioRevisionAporta();
+          toast('Eliminación aprobada. Minuto y plano actualizados.', 'success');
+        } else if (act === 'rechazar-quitar') {
+          var notaM = prompt('Nota opcional para el anfitrión (por qué se mantiene):', target.nota || '');
+          if (notaM === null) return;
+          target.estado = 'aprobado';
+          delete target.quitar;
+          target.revisado = nowIso;
+          if (notaM.trim()) target.nota = notaM.trim();
+          else delete target.nota;
+          _aplicarCambioRevisionAporta();
+          toast('Se mantuvo aprobado.', 'info');
+        }
+        pintarRevisionAporta();
+      };
+    });
   }
 
   // Orden del minuto a minuto: lo que pasa antes de las 6:00 es madrugada del día siguiente
@@ -2486,6 +3116,49 @@
       if (!r._id) r._id = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       rows.push({ hora: r.hora, actividad: 'Entregar ' + r.objeto + (r.aQuien ? ' a ' + r.aQuien : '') + (r.momento ? ' — ' + r.momento : ''), responsable: 'PEG — Coordinación', origen: 'resg|' + r._id });
     });
+    // Lo que trae el anfitrión (data.aportaAnfitrion): SOLO elementos aprobados (estado === 'aprobado' y no quitar)
+    var ap = d.aportaAnfitrion && typeof d.aportaAnfitrion === 'object' ? d.aportaAnfitrion : null;
+    if (ap) {
+      (Array.isArray(ap.servicios) ? ap.servicios : []).forEach(function (s) {
+        if (!aportaAprobado(s)) return;
+        var srv = String(s.servicio || '').trim();
+        if (!srv) return;
+        var resp = String(s.proveedor || '').trim() || 'Anfitriones';
+        var hora = String(s.hora || '').trim();
+        var fin = String(s.fin || '').trim();
+        var notas = String(s.notas || '').trim();
+        var llegada = String(s.llegada || '').trim();
+        if (hora) {
+          rows.push({
+            hora: hora,
+            actividad: srv + (fin ? ' (' + hora12(hora) + ' – ' + hora12(fin) + ')' : '') + (notas ? ' · ' + notas : ''),
+            responsable: resp,
+            origen: 'aporta|' + srv
+          });
+        }
+        if (llegada) {
+          rows.push({
+            hora: llegada,
+            actividad: 'Llegada e instalación: ' + srv,
+            responsable: resp,
+            origen: 'aporta-llegada|' + srv
+          });
+        }
+      });
+      var al = ap.alimentos && typeof ap.alimentos === 'object' ? ap.alimentos : null;
+      if (aportaAprobado(al) && String(al.hora || '').trim()) {
+        var alHora = String(al.hora || '').trim();
+        var alFin = String(al.fin || '').trim();
+        var alTipo = String(al.tipo || '').trim();
+        var alDesc = String(al.descripcion || '').trim();
+        rows.push({
+          hora: alHora,
+          actividad: 'Alimentos' + (alTipo ? ' (' + alTipo + ')' : '') + (alDesc ? ': ' + alDesc : '') + (alFin ? ' (' + hora12(alHora) + ' – ' + hora12(alFin) + ')' : ''),
+          responsable: 'Anfitriones',
+          origen: 'aporta|alimentos'
+        });
+      }
+    }
     return rows;
   }
 
@@ -2944,6 +3617,8 @@
     if (gen) gen.onclick = generarPlano;
     var roEdit = $('ro-editar');
     if (roEdit) roEdit.onclick = function () { ensurePlanner(function () { renderPanel(); }); };
+    var btnAportaRev = $('btn-aporta-revisar');
+    if (btnAportaRev) btnAportaRev.onclick = abrirRevisionAporta;
     if (!_isPlanner) return;
 
     // Campos con detalle: marcar/desmarcar, editar datos y agregar opciones propias
@@ -3202,6 +3877,9 @@
     esAnfitrion: function () { return _rolVista === 'anfitrion' && _permitidos.length > 0; },
     guardarMesasAnfitrion: guardarMesasAnfitrion,
     guardarAportaAnfitrion: guardarAportaAnfitrion,
+    subirArchivoAporta: subirArchivoAporta,
+    abrirRevisionAporta: abrirRevisionAporta,
+    sincronizarAportaPlano: sincronizarAportaPlano,
     pedirClavePlanner: pedirClavePlanner,
     capitanes: function () { return CAPITANES.map(function (c) { return c.nombre; }); },
     client: client,

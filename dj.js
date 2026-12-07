@@ -34,6 +34,7 @@
   }
   function minuto() {
     var ev = evento();
+    if (ev && PE() && PE().syncMinuto) PE().syncMinuto();
     return ((ev && ev.data.minuto) || []).filter(function (r) { return r.hora || r.actividad; }).map(filaMinuto);
   }
   function nombreDJ() {
@@ -279,44 +280,119 @@
   var _aportaDraft = null;
   var _aportaSucio = false;
   var _aportaGuardando = false;
+  var _aportaSubiendo = false;
+  var SERV_KEYS = ['servicio', 'proveedor', 'telefono', 'llegada', 'hora', 'fin', 'notas'];
+  var AL_KEYS = ['tipo', 'descripcion', 'hora', 'fin', 'notas'];
+  var BEB_KEYS = ['descripcion', 'notas'];
+  var INS_KEYS = ['insumo', 'cantidad', 'notas'];
 
   function toast(m, t) { if (window.App && window.App.showToast) window.App.showToast(m, t); }
+
+  function _esEditadoAporta(obj, keys) {
+    if (!obj || !obj._orig) return true;
+    return keys.some(function (k) {
+      return String(obj[k] || '').trim() !== String(obj._orig[k] || '').trim();
+    });
+  }
+
+  function _chipEstadoAporta(item, editado) {
+    if (!item) return '';
+    if (item.quitar) return '<span class="aporta-chip chip-quitar">Quitar · en revisión</span>';
+    if (!editado && item.estado === 'aprobado') return '<span class="aporta-chip chip-ok">Aprobado ✓</span>';
+    if (!editado && item.estado === 'rechazado') return '<span class="aporta-chip chip-no">No aprobado</span>';
+    return '<span class="aporta-chip chip-pend">En revisión por Primavera</span>';
+  }
+
+  function _notaPlannerAporta(item, editado) {
+    if (!item || editado || item.quitar || !item.nota) return '';
+    return '<div class="aporta-nota-planner"><i class="fa-solid fa-comment-dots"></i> Primavera: ' + esc(item.nota) + '</div>';
+  }
 
   function cargarBorradorAporta() {
     var ev = evento();
     var ap = (ev && ev.data && ev.data.aportaAnfitrion && typeof ev.data.aportaAnfitrion === 'object') ? ev.data.aportaAnfitrion : {};
     var al = ap.alimentos && typeof ap.alimentos === 'object' ? ap.alimentos : {};
     var beb = ap.bebidas && typeof ap.bebidas === 'object' ? ap.bebidas : {};
+    var alObj = {
+      tipo: String(al.tipo || ''),
+      descripcion: String(al.descripcion || ''),
+      hora: String(al.hora || ''),
+      fin: String(al.fin || ''),
+      notas: String(al.notas || ''),
+      estado: String(al.estado || ''),
+      nota: String(al.nota || ''),
+      revisado: String(al.revisado || ''),
+      quitar: !!al.quitar
+    };
+    alObj._orig = {
+      tipo: alObj.tipo, descripcion: alObj.descripcion, hora: alObj.hora, fin: alObj.fin, notas: alObj.notas,
+      estado: alObj.estado, quitar: alObj.quitar
+    };
+    var bebObj = {
+      descripcion: String(beb.descripcion || ''),
+      notas: String(beb.notas || ''),
+      estado: String(beb.estado || ''),
+      nota: String(beb.nota || ''),
+      revisado: String(beb.revisado || ''),
+      quitar: !!beb.quitar
+    };
+    bebObj._orig = {
+      descripcion: bebObj.descripcion, notas: bebObj.notas, estado: bebObj.estado, quitar: bebObj.quitar
+    };
     _aportaDraft = {
-      servicios: (Array.isArray(ap.servicios) ? ap.servicios : []).map(function (s) {
+      servicios: (Array.isArray(ap.servicios) ? ap.servicios : []).map(function (s, idx) {
         s = s || {};
-        return {
+        var item = {
+          _id: String(s._id || ''),
+          _origIdx: idx,
           servicio: String(s.servicio || ''),
           proveedor: String(s.proveedor || ''),
           telefono: String(s.telefono || ''),
           llegada: String(s.llegada || ''),
           hora: String(s.hora || ''),
           fin: String(s.fin || ''),
-          notas: String(s.notas || '')
+          notas: String(s.notas || ''),
+          estado: String(s.estado || ''),
+          nota: String(s.nota || ''),
+          revisado: String(s.revisado || ''),
+          quitar: !!s.quitar
         };
+        item._orig = {
+          servicio: item.servicio, proveedor: item.proveedor, telefono: item.telefono,
+          llegada: item.llegada, hora: item.hora, fin: item.fin, notas: item.notas,
+          estado: item.estado, quitar: item.quitar
+        };
+        return item;
       }),
-      alimentos: {
-        tipo: String(al.tipo || ''),
-        descripcion: String(al.descripcion || ''),
-        hora: String(al.hora || ''),
-        fin: String(al.fin || ''),
-        notas: String(al.notas || '')
-      },
-      bebidas: {
-        descripcion: String(beb.descripcion || ''),
-        notas: String(beb.notas || '')
-      },
-      insumos: (Array.isArray(ap.insumos) ? ap.insumos : []).map(function (it) {
+      alimentos: alObj,
+      bebidas: bebObj,
+      insumos: (Array.isArray(ap.insumos) ? ap.insumos : []).map(function (it, idx) {
         it = it || {};
-        return {
+        var item = {
+          _id: String(it._id || ''),
+          _origIdx: idx,
           insumo: String(it.insumo || ''),
           cantidad: String(it.cantidad || ''),
-          notas: String(it.notas || '')
+          notas: String(it.notas || ''),
+          estado: String(it.estado || ''),
+          nota: String(it.nota || ''),
+          revisado: String(it.revisado || ''),
+          quitar: !!it.quitar
+        };
+        item._orig = {
+          insumo: item.insumo, cantidad: item.cantidad, notas: item.notas,
+          estado: item.estado, quitar: item.quitar
+        };
+        return item;
+      }),
+      archivos: (Array.isArray(ap.archivos) ? ap.archivos : []).filter(function (f) { return f && f.url; }).map(function (f) {
+        return {
+          nombre: String(f.nombre || 'Archivo'),
+          url: String(f.url || ''),
+          path: String(f.path || ''),
+          kb: parseInt(f.kb, 10) || 0,
+          subido: String(f.subido || ''),
+          revisado: String(f.revisado || '')
         };
       }),
       actualizado: String(ap.actualizado || '')
@@ -324,17 +400,19 @@
   }
 
   function resumenAportaHtml() {
-    var d = _aportaDraft || { servicios: [], alimentos: {}, bebidas: {}, insumos: [] };
-    var nServ = d.servicios.filter(function (s) { return String(s.servicio || s.proveedor || '').trim(); }).length;
-    var nIns = d.insumos.filter(function (x) { return String(x.insumo || '').trim(); }).length;
-    var hayAl = !!(String(d.alimentos.tipo || '').trim() || String(d.alimentos.descripcion || '').trim());
-    var hayBeb = !!String(d.bebidas.descripcion || '').trim();
+    var d = _aportaDraft || { servicios: [], alimentos: {}, bebidas: {}, insumos: [], archivos: [] };
+    var nServ = d.servicios.filter(function (s) { return String(s.servicio || s.proveedor || '').trim() || s.quitar; }).length;
+    var nIns = d.insumos.filter(function (x) { return String(x.insumo || '').trim() || x.quitar; }).length;
+    var hayAl = !!(String(d.alimentos.tipo || '').trim() || String(d.alimentos.descripcion || '').trim() || d.alimentos.quitar);
+    var hayBeb = !!(String(d.bebidas.descripcion || '').trim() || d.bebidas.quitar);
+    var nArch = (d.archivos || []).filter(function (f) { return f && f.url; }).length;
     var partes = [];
     if (nServ) partes.push('<b>' + nServ + '</b> servicio' + (nServ === 1 ? '' : 's'));
     if (hayAl) partes.push('<b>Alimentos</b>' + (d.alimentos.tipo ? ' (' + esc(d.alimentos.tipo) + ')' : ''));
     if (hayBeb) partes.push('<b>Bebidas</b>');
     if (nIns) partes.push('<b>' + nIns + '</b> insumo' + (nIns === 1 ? '' : 's'));
-    var texto = partes.length ? partes.join(' · ') : 'Aún no hay servicios, alimentos ni insumos registrados.';
+    if (nArch) partes.push('<b>' + nArch + '</b> archivo' + (nArch === 1 ? '' : 's'));
+    var texto = partes.length ? partes.join(' · ') : 'Aún no hay servicios, alimentos, insumos ni archivos registrados.';
     if (d.actualizado) {
       try {
         var dt = new Date(d.actualizado);
@@ -354,7 +432,7 @@
     if (resEl) resEl.innerHTML = resumenAportaHtml();
     var btn = _aportaModal.querySelector('#aporta-guardar');
     if (btn) {
-      btn.disabled = _aportaGuardando;
+      btn.disabled = _aportaGuardando || _aportaSubiendo;
       btn.innerHTML = _aportaGuardando
         ? '<i class="fa-solid fa-spinner fa-spin"></i> Guardando…'
         : '<i class="fa-solid fa-floppy-disk"></i> ' + (_aportaSucio ? 'Guardar cambios' : 'Guardar');
@@ -363,32 +441,60 @@
     if (badge) badge.classList.toggle('hidden', !_aportaSucio || _aportaGuardando);
   }
 
+  function _actualizarChipAlimentos() {
+    if (!_aportaModal || !_aportaDraft) return;
+    var al = _aportaDraft.alimentos;
+    var hay = !!(String(al.tipo || '').trim() || String(al.descripcion || '').trim() || String(al.hora || '').trim() || String(al.fin || '').trim() || String(al.notas || '').trim() || al.quitar);
+    var edit = _esEditadoAporta(al, AL_KEYS);
+    var chipEl = _aportaModal.querySelector('#aporta-al-chip');
+    if (chipEl) chipEl.innerHTML = hay ? _chipEstadoAporta(al, edit) : '';
+    var notaEl = _aportaModal.querySelector('#aporta-al-nota');
+    if (notaEl) notaEl.innerHTML = hay ? _notaPlannerAporta(al, edit) : '';
+  }
+
+  function _actualizarChipBebidas() {
+    if (!_aportaModal || !_aportaDraft) return;
+    var beb = _aportaDraft.bebidas;
+    var hay = !!(String(beb.descripcion || '').trim() || String(beb.notas || '').trim() || beb.quitar);
+    var edit = _esEditadoAporta(beb, BEB_KEYS);
+    var chipEl = _aportaModal.querySelector('#aporta-beb-chip');
+    if (chipEl) chipEl.innerHTML = hay ? _chipEstadoAporta(beb, edit) : '';
+    var notaEl = _aportaModal.querySelector('#aporta-beb-nota');
+    if (notaEl) notaEl.innerHTML = hay ? _notaPlannerAporta(beb, edit) : '';
+  }
+
   function filasServiciosAportaHtml() {
     var list = (_aportaDraft && _aportaDraft.servicios) || [];
     if (!list.length) {
       return '<p class="inv-vacia">Sin servicios o amenidades externas registradas todavía.</p>';
     }
     return list.map(function (s, idx) {
-      return '<div class="aporta-item" data-serv-idx="' + idx + '">' +
+      var edit = _esEditadoAporta(s, SERV_KEYS);
+      var dis = s.quitar ? ' disabled' : '';
+      var accionBtn = s.quitar
+        ? (!(s._orig && s._orig.quitar) ? '<button type="button" class="event-btn aporta-undo-serv" style="padding:3px 9px;font-size:11.5px">Deshacer</button>' : '')
+        : '<button type="button" class="btn-icon-sm anf-quitar aporta-del-serv" title="Quitar servicio" aria-label="Quitar servicio"><i class="fa-solid fa-xmark"></i></button>';
+      return '<div class="aporta-item' + (s.quitar ? ' is-quitar' : '') + '" data-serv-idx="' + idx + '">' +
         '<div class="aporta-item-head">' +
-          '<span>Servicio ' + (idx + 1) + '</span>' +
-          '<button type="button" class="btn-icon-sm anf-quitar aporta-del-serv" title="Quitar servicio" aria-label="Quitar servicio"><i class="fa-solid fa-xmark"></i></button>' +
+          '<div class="aporta-item-head-l"><span>Servicio ' + (idx + 1) + '</span><span class="aporta-chip-slot">' + _chipEstadoAporta(s, edit) + '</span></div>' +
+          accionBtn +
         '</div>' +
+        '<div class="aporta-nota-slot">' + _notaPlannerAporta(s, edit) + '</div>' +
         '<div class="aporta-grid">' +
           '<div class="aporta-campo"><label class="form-label">Servicio / amenidad</label>' +
-            '<input type="text" class="form-input" data-sk="servicio" placeholder="Ej: Mariachi, mesa de dulces, fotógrafo…" value="' + esc(s.servicio) + '"></div>' +
+            '<input type="text" class="form-input" data-sk="servicio" placeholder="Ej: Mariachi, mesa de dulces, fotógrafo…" value="' + esc(s.servicio) + '"' + dis + '></div>' +
           '<div class="aporta-campo"><label class="form-label">Proveedor</label>' +
-            '<input type="text" class="form-input" data-sk="proveedor" placeholder="Nombre o empresa" value="' + esc(s.proveedor) + '"></div>' +
+            '<input type="text" class="form-input" data-sk="proveedor" placeholder="Nombre o empresa" value="' + esc(s.proveedor) + '"' + dis + '></div>' +
           '<div class="aporta-campo"><label class="form-label">Teléfono</label>' +
-            '<input type="tel" class="form-input" data-sk="telefono" placeholder="WhatsApp o celular" value="' + esc(s.telefono) + '"></div>' +
+            '<input type="tel" class="form-input" data-sk="telefono" placeholder="WhatsApp o celular" value="' + esc(s.telefono) + '"' + dis + '></div>' +
           '<div class="aporta-campo"><label class="form-label">Llegada / instalación</label>' +
-            '<input type="time" class="form-input" data-sk="llegada" value="' + esc(s.llegada) + '"></div>' +
+            '<input type="time" class="form-input" data-sk="llegada" value="' + esc(s.llegada) + '"' + dis + '></div>' +
           '<div class="aporta-campo"><label class="form-label">Hora de la actividad</label>' +
-            '<input type="time" class="form-input" data-sk="hora" value="' + esc(s.hora) + '"></div>' +
+            '<input type="time" class="form-input" data-sk="hora" value="' + esc(s.hora) + '"' + dis + '></div>' +
           '<div class="aporta-campo"><label class="form-label">Termina</label>' +
-            '<input type="time" class="form-input" data-sk="fin" value="' + esc(s.fin) + '"></div>' +
+            '<input type="time" class="form-input" data-sk="fin" value="' + esc(s.fin) + '"' + dis + '></div>' +
           '<div class="aporta-campo aporta-wide"><label class="form-label">Notas</label>' +
-            '<input type="text" class="form-input" data-sk="notas" placeholder="Espacio, corriente, requerimientos o detalles…" value="' + esc(s.notas) + '"></div>' +
+            '<input type="text" class="form-input" data-sk="notas" placeholder="Espacio, corriente, requerimientos o detalles…" value="' + esc(s.notas) + '"' + dis + '></div>' +
         '</div>' +
       '</div>';
     }).join('');
@@ -401,13 +507,42 @@
     }
     return '<div class="aporta-ins-head"><span>Insumo</span><span>Cantidad</span><span>Notas</span><span></span></div>' +
       list.map(function (it, idx) {
-        return '<div class="aporta-ins-fila" data-ins-idx="' + idx + '">' +
-          '<input type="text" class="form-input" data-ik="insumo" placeholder="Ej: Hielo, desechables, botellas…" value="' + esc(it.insumo) + '">' +
-          '<input type="text" class="form-input" data-ik="cantidad" placeholder="Ej: 10 bolsas" value="' + esc(it.cantidad) + '">' +
-          '<input type="text" class="form-input" data-ik="notas" placeholder="Notas o a quién se entrega" value="' + esc(it.notas) + '">' +
-          '<button type="button" class="btn-icon-sm anf-quitar aporta-del-ins" title="Quitar insumo" aria-label="Quitar insumo"><i class="fa-solid fa-xmark"></i></button>' +
+        var edit = _esEditadoAporta(it, INS_KEYS);
+        var dis = it.quitar ? ' disabled' : '';
+        var accionBtn = it.quitar
+          ? (!(it._orig && it._orig.quitar) ? '<button type="button" class="event-btn aporta-undo-ins" style="padding:3px 7px;font-size:11px">Deshacer</button>' : '<span></span>')
+          : '<button type="button" class="btn-icon-sm anf-quitar aporta-del-ins" title="Quitar insumo" aria-label="Quitar insumo"><i class="fa-solid fa-xmark"></i></button>';
+        return '<div class="aporta-ins-wrap' + (it.quitar ? ' is-quitar' : '') + '" data-ins-idx="' + idx + '">' +
+          '<div class="aporta-ins-fila">' +
+            '<input type="text" class="form-input" data-ik="insumo" placeholder="Ej: Hielo, desechables, botellas…" value="' + esc(it.insumo) + '"' + dis + '>' +
+            '<input type="text" class="form-input" data-ik="cantidad" placeholder="Ej: 10 bolsas" value="' + esc(it.cantidad) + '"' + dis + '>' +
+            '<input type="text" class="form-input" data-ik="notas" placeholder="Notas o a quién se entrega" value="' + esc(it.notas) + '"' + dis + '>' +
+            accionBtn +
+          '</div>' +
+          '<div class="aporta-ins-meta"><span class="aporta-chip-slot">' + _chipEstadoAporta(it, edit) + '</span><span class="aporta-nota-slot">' + _notaPlannerAporta(it, edit) + '</span></div>' +
         '</div>';
       }).join('');
+  }
+
+  function filasArchivosAportaHtml() {
+    var list = (_aportaDraft && _aportaDraft.archivos) || [];
+    if (!list.length) {
+      return '<p class="inv-vacia">Aún no has subido archivos.</p>';
+    }
+    return list.map(function (f, idx) {
+      var tam = f.kb ? (f.kb >= 1024 ? (f.kb / 1024).toFixed(1) + ' MB' : f.kb + ' KB') : '';
+      var chip = f.revisado
+        ? '<span class="aporta-chip chip-ok">Revisado ✓</span>'
+        : '<span class="aporta-chip chip-pend">En revisión por Primavera</span>';
+      return '<div class="aporta-arch-item" data-arch-idx="' + idx + '">' +
+        '<div class="aporta-arch-info">' +
+          '<a href="' + esc(f.url) + '" target="_blank" rel="noopener"><i class="fa-solid fa-file-pdf"></i> ' + esc(f.nombre || 'Archivo') + '</a>' +
+          (tam ? '<span class="aporta-arch-kb">' + esc(tam) + '</span>' : '') +
+          chip +
+        '</div>' +
+        '<button type="button" class="btn-icon-sm anf-quitar aporta-del-arch" title="Quitar archivo" aria-label="Quitar archivo"><i class="fa-solid fa-xmark"></i></button>' +
+      '</div>';
+    }).join('');
   }
 
   function enlazarServiciosAporta() {
@@ -421,6 +556,11 @@
         inp.oninput = inp.onchange = function () {
           s[k] = inp.value;
           _aportaSucio = true;
+          var edit = _esEditadoAporta(s, SERV_KEYS);
+          var cs = card.querySelector('.aporta-chip-slot');
+          if (cs) cs.innerHTML = _chipEstadoAporta(s, edit);
+          var ns = card.querySelector('.aporta-nota-slot');
+          if (ns) ns.innerHTML = _notaPlannerAporta(s, edit);
           actualizarEstadoAporta();
         };
       });
@@ -428,9 +568,28 @@
       if (del) {
         del.onclick = function () {
           var nombre = String(s.servicio || s.proveedor || '').trim();
-          if (!confirm('¿Quitar ' + (nombre ? 'el servicio "' + nombre + '"' : 'este servicio') + '?')) return;
-          _aportaDraft.servicios.splice(idx, 1);
+          var eraAprobado = !!(s._orig && s._orig.estado === 'aprobado');
+          if (eraAprobado) {
+            if (!confirm((nombre ? '"' + nombre + '"' : 'Este servicio') + ' ya estaba aprobado por Primavera. ¿Enviar solicitud para quitarlo?')) return;
+            SERV_KEYS.forEach(function (k) { s[k] = s._orig[k]; });
+            s.quitar = true;
+            s.estado = 'pendiente';
+          } else {
+            if (!confirm('¿Quitar ' + (nombre ? 'el servicio "' + nombre + '"' : 'este servicio') + '?')) return;
+            _aportaDraft.servicios.splice(idx, 1);
+          }
           _aportaSucio = true;
+          var wrap = _aportaModal.querySelector('#aporta-serv-lista');
+          if (wrap) wrap.innerHTML = filasServiciosAportaHtml();
+          enlazarServiciosAporta();
+          actualizarEstadoAporta();
+        };
+      }
+      var undo = card.querySelector('.aporta-undo-serv');
+      if (undo) {
+        undo.onclick = function () {
+          s.quitar = false;
+          s.estado = (s._orig && s._orig.estado) || 'pendiente';
           var wrap = _aportaModal.querySelector('#aporta-serv-lista');
           if (wrap) wrap.innerHTML = filasServiciosAportaHtml();
           enlazarServiciosAporta();
@@ -451,6 +610,11 @@
         inp.oninput = inp.onchange = function () {
           it[k] = inp.value;
           _aportaSucio = true;
+          var edit = _esEditadoAporta(it, INS_KEYS);
+          var cs = fila.querySelector('.aporta-chip-slot');
+          if (cs) cs.innerHTML = _chipEstadoAporta(it, edit);
+          var ns = fila.querySelector('.aporta-nota-slot');
+          if (ns) ns.innerHTML = _notaPlannerAporta(it, edit);
           actualizarEstadoAporta();
         };
       });
@@ -458,9 +622,28 @@
       if (del) {
         del.onclick = function () {
           var nombre = String(it.insumo || '').trim();
-          if (!confirm('¿Quitar ' + (nombre ? 'el insumo "' + nombre + '"' : 'este insumo') + '?')) return;
-          _aportaDraft.insumos.splice(idx, 1);
+          var eraAprobado = !!(it._orig && it._orig.estado === 'aprobado');
+          if (eraAprobado) {
+            if (!confirm((nombre ? '"' + nombre + '"' : 'Este insumo') + ' ya estaba aprobado por Primavera. ¿Enviar solicitud para quitarlo?')) return;
+            INS_KEYS.forEach(function (k) { it[k] = it._orig[k]; });
+            it.quitar = true;
+            it.estado = 'pendiente';
+          } else {
+            if (!confirm('¿Quitar ' + (nombre ? 'el insumo "' + nombre + '"' : 'este insumo') + '?')) return;
+            _aportaDraft.insumos.splice(idx, 1);
+          }
           _aportaSucio = true;
+          var wrap = _aportaModal.querySelector('#aporta-ins-lista');
+          if (wrap) wrap.innerHTML = filasInsumosAportaHtml();
+          enlazarInsumosAporta();
+          actualizarEstadoAporta();
+        };
+      }
+      var undo = fila.querySelector('.aporta-undo-ins');
+      if (undo) {
+        undo.onclick = function () {
+          it.quitar = false;
+          it.estado = (it._orig && it._orig.estado) || 'pendiente';
           var wrap = _aportaModal.querySelector('#aporta-ins-lista');
           if (wrap) wrap.innerHTML = filasInsumosAportaHtml();
           enlazarInsumosAporta();
@@ -470,7 +653,28 @@
     });
   }
 
-  function guardarAportaAnfitrionUI() {
+  function enlazarArchivosAporta() {
+    if (!_aportaModal) return;
+    Array.prototype.forEach.call(_aportaModal.querySelectorAll('[data-arch-idx]'), function (row) {
+      var idx = parseInt(row.getAttribute('data-arch-idx'), 10);
+      var f = _aportaDraft.archivos[idx];
+      if (!f) return;
+      var del = row.querySelector('.aporta-del-arch');
+      if (del) {
+        del.onclick = function () {
+          if (!confirm('¿Quitar el archivo "' + (f.nombre || 'archivo') + '" de la lista?')) return;
+          _aportaDraft.archivos.splice(idx, 1);
+          _aportaSucio = true;
+          var wrap = _aportaModal.querySelector('#aporta-arch-lista');
+          if (wrap) wrap.innerHTML = filasArchivosAportaHtml();
+          enlazarArchivosAporta();
+          actualizarEstadoAporta();
+        };
+      }
+    });
+  }
+
+  function guardarAportaAnfitrionUI(msgOk) {
     if (_aportaGuardando) return;
     if (!PE() || !PE().guardarAportaAnfitrion) {
       toast('No está disponible el guardado en este momento.', 'error');
@@ -484,7 +688,7 @@
         _aportaSucio = false;
         cargarBorradorAporta();
         pintarAportaAnfitrion();
-        toast('Servicios y alimentos guardados.', 'success');
+        toast(msgOk || 'Sugerencias guardadas y enviadas a Primavera para aprobación.', 'success');
       } else if (r === 'error') {
         actualizarEstadoAporta();
         toast('No se pudo guardar (sin conexión). Intenta de nuevo.', 'error');
@@ -495,7 +699,7 @@
   }
 
   function cerrarAportaAnfitrion() {
-    if (_aportaGuardando) return;
+    if (_aportaGuardando || _aportaSubiendo) return;
     if (_aportaSucio && !confirm('Tienes cambios sin guardar. ¿Salir sin guardar?')) return;
     _aportaSucio = false;
     if (_aportaModal) _aportaModal.remove();
@@ -507,9 +711,21 @@
     var ev = evento();
     var al = _aportaDraft.alimentos;
     var beb = _aportaDraft.bebidas;
+    var alHay = !!(String(al.tipo || '').trim() || String(al.descripcion || '').trim() || String(al.hora || '').trim() || String(al.fin || '').trim() || String(al.notas || '').trim() || al.quitar);
+    var alEdit = _esEditadoAporta(al, AL_KEYS);
+    var alDis = al.quitar ? ' disabled' : '';
+    var bebHay = !!(String(beb.descripcion || '').trim() || String(beb.notas || '').trim() || beb.quitar);
+    var bebEdit = _esEditadoAporta(beb, BEB_KEYS);
+    var bebDis = beb.quitar ? ' disabled' : '';
     var optsTipo = TIPOS_ALIMENTOS.map(function (t) {
       return '<option value="' + esc(t) + '"' + (al.tipo === t ? ' selected' : '') + '>' + (t ? esc(t) : 'Selecciona una opción…') + '</option>';
     }).join('');
+    var btnAlAcc = (al._orig && al._orig.estado === 'aprobado' && !al.quitar)
+      ? '<button type="button" class="event-btn" id="aporta-del-al" style="padding:2px 8px;font-size:11px">Solicitar quitar</button>'
+      : (al.quitar && !(al._orig && al._orig.quitar) ? '<button type="button" class="event-btn" id="aporta-undo-al" style="padding:2px 8px;font-size:11px">Deshacer</button>' : '');
+    var btnBebAcc = (beb._orig && beb._orig.estado === 'aprobado' && !beb.quitar)
+      ? '<button type="button" class="event-btn" id="aporta-del-beb" style="padding:2px 8px;font-size:11px">Solicitar quitar</button>'
+      : (beb.quitar && !(beb._orig && beb._orig.quitar) ? '<button type="button" class="event-btn" id="aporta-undo-beb" style="padding:2px 8px;font-size:11px">Deshacer</button>' : '');
 
     _aportaModal.innerHTML = '<div class="venue-picker inv-modal anf-modal aporta-modal">' +
       '<div class="venue-picker-head">' +
@@ -523,7 +739,7 @@
         '</div>' +
         '<button type="button" class="event-btn active anf-btn-guardar" id="aporta-guardar"><i class="fa-solid fa-floppy-disk"></i> ' + (_aportaSucio ? 'Guardar cambios' : 'Guardar') + '</button>' +
       '</div>' +
-      '<p class="staff-como anf-ayuda"><i class="fa-solid fa-circle-info"></i> Cuéntanos qué servicios, alimentos, bebidas o insumos contratas o traes por tu cuenta y a qué hora. Con eso el equipo de Primavera ajusta el minuto a minuto.</p>' +
+      '<p class="staff-como anf-ayuda"><i class="fa-solid fa-circle-info"></i> Cuéntanos qué servicios, alimentos, bebidas o insumos contratas o traes por tu cuenta y a qué hora. Lo que agregues o cambies llega al equipo de Primavera para aprobarlo; ya aprobado aparece en tu minuto a minuto y en el plano.</p>' +
       '<div class="aporta-body">' +
         '<section class="inv-mesa anf-mesa aporta-bloque">' +
           '<div class="inv-mesa-head"><h4><i class="fa-solid fa-star"></i> Servicios / amenidades externas</h4></div>' +
@@ -532,31 +748,44 @@
         '</section>' +
         '<section class="inv-mesa anf-mesa aporta-bloque">' +
           '<div class="inv-mesa-head"><h4><i class="fa-solid fa-plate-wheat"></i> Alimentos y bebidas</h4></div>' +
-          '<div class="aporta-subtitulo">Alimentos</div>' +
-          '<div class="aporta-grid">' +
+          '<div class="aporta-subtitulo aporta-subtitulo-row"><div>Alimentos <span id="aporta-al-chip">' + (alHay ? _chipEstadoAporta(al, alEdit) : '') + '</span></div>' + btnAlAcc + '</div>' +
+          '<div id="aporta-al-nota">' + (alHay ? _notaPlannerAporta(al, alEdit) : '') + '</div>' +
+          '<div class="aporta-grid' + (al.quitar ? ' is-quitar' : '') + '">' +
             '<div class="aporta-campo"><label class="form-label" for="aporta-al-tipo">Tipo de alimentos</label>' +
-              '<select id="aporta-al-tipo" class="form-input" data-ak="tipo">' + optsTipo + '</select></div>' +
+              '<select id="aporta-al-tipo" class="form-input" data-ak="tipo"' + alDis + '>' + optsTipo + '</select></div>' +
             '<div class="aporta-campo"><label class="form-label" for="aporta-al-hora">Hora inicio</label>' +
-              '<input id="aporta-al-hora" type="time" class="form-input" data-ak="hora" value="' + esc(al.hora) + '"></div>' +
+              '<input id="aporta-al-hora" type="time" class="form-input" data-ak="hora" value="' + esc(al.hora) + '"' + alDis + '></div>' +
             '<div class="aporta-campo"><label class="form-label" for="aporta-al-fin">Hora fin</label>' +
-              '<input id="aporta-al-fin" type="time" class="form-input" data-ak="fin" value="' + esc(al.fin) + '"></div>' +
+              '<input id="aporta-al-fin" type="time" class="form-input" data-ak="fin" value="' + esc(al.fin) + '"' + alDis + '></div>' +
             '<div class="aporta-campo aporta-wide"><label class="form-label" for="aporta-al-desc">Descripción</label>' +
-              '<textarea id="aporta-al-desc" class="form-input form-textarea" rows="3" data-ak="descripcion" placeholder="Platillos, tiempos del menú, cuántas personas…">' + esc(al.descripcion) + '</textarea></div>' +
+              '<textarea id="aporta-al-desc" class="form-input form-textarea" rows="3" data-ak="descripcion" placeholder="Platillos, tiempos del menú, cuántas personas…"' + alDis + '>' + esc(al.descripcion) + '</textarea></div>' +
             '<div class="aporta-campo aporta-wide"><label class="form-label" for="aporta-al-notas">Notas de alimentos</label>' +
-              '<input id="aporta-al-notas" type="text" class="form-input" data-ak="notas" placeholder="Menú infantil, alergias, quién calienta o sirve…" value="' + esc(al.notas) + '"></div>' +
+              '<input id="aporta-al-notas" type="text" class="form-input" data-ak="notas" placeholder="Menú infantil, alergias, quién calienta o sirve…" value="' + esc(al.notas) + '"' + alDis + '></div>' +
           '</div>' +
-          '<div class="aporta-subtitulo" style="margin-top:10px">Bebidas</div>' +
-          '<div class="aporta-grid">' +
+          '<div class="aporta-subtitulo aporta-subtitulo-row" style="margin-top:10px"><div>Bebidas <span id="aporta-beb-chip">' + (bebHay ? _chipEstadoAporta(beb, bebEdit) : '') + '</span></div>' + btnBebAcc + '</div>' +
+          '<div id="aporta-beb-nota">' + (bebHay ? _notaPlannerAporta(beb, bebEdit) : '') + '</div>' +
+          '<div class="aporta-grid' + (beb.quitar ? ' is-quitar' : '') + '">' +
             '<div class="aporta-campo aporta-wide"><label class="form-label" for="aporta-beb-desc">Descripción</label>' +
-              '<textarea id="aporta-beb-desc" class="form-input form-textarea" rows="2" data-bk="descripcion" placeholder="Cerveza, botellas, refrescos, aguas, mezcladores…">' + esc(beb.descripcion) + '</textarea></div>' +
+              '<textarea id="aporta-beb-desc" class="form-input form-textarea" rows="2" data-bk="descripcion" placeholder="Cerveza, botellas, refrescos, aguas, mezcladores…"' + bebDis + '>' + esc(beb.descripcion) + '</textarea></div>' +
             '<div class="aporta-campo aporta-wide"><label class="form-label" for="aporta-beb-notas">Notas de bebidas</label>' +
-              '<input id="aporta-beb-notas" type="text" class="form-input" data-bk="notas" placeholder="Enfriamiento, horario de descorche, entrega…" value="' + esc(beb.notas) + '"></div>' +
+              '<input id="aporta-beb-notas" type="text" class="form-input" data-bk="notas" placeholder="Enfriamiento, horario de descorche, entrega…" value="' + esc(beb.notas) + '"' + bebDis + '></div>' +
           '</div>' +
         '</section>' +
         '<section class="inv-mesa anf-mesa aporta-bloque">' +
           '<div class="inv-mesa-head"><h4><i class="fa-solid fa-boxes-stacked"></i> Insumos que traen (hielo, desechables, alcohol, decoración…)</h4></div>' +
           '<div class="aporta-ins-lista" id="aporta-ins-lista">' + filasInsumosAportaHtml() + '</div>' +
           '<button type="button" class="event-btn anf-add-btn" id="aporta-add-ins"><i class="fa-solid fa-plus"></i> Agregar insumo</button>' +
+        '</section>' +
+        '<section class="inv-mesa anf-mesa aporta-bloque">' +
+          '<div class="inv-mesa-head"><h4><i class="fa-solid fa-file-pdf"></i> ¿Ya tienes tu programa o menú en PDF? Súbelo aquí</h4></div>' +
+          '<p class="panel-hint" style="margin:0">Puedes subir tu programa, itinerario o menú en PDF o imagen (máx. 10 MB). El equipo de Primavera lo revisará y lo pasará al minuto a minuto.</p>' +
+          '<div class="aporta-arch-ctrl">' +
+            '<label class="event-btn active aporta-upload-lbl" id="aporta-upload-lbl">' +
+              '<i class="fa-solid fa-cloud-arrow-up"></i> <span id="aporta-upload-txt">Subir PDF o imagen</span>' +
+              '<input type="file" id="aporta-file-input" accept="application/pdf,image/*" hidden>' +
+            '</label>' +
+          '</div>' +
+          '<div class="aporta-arch-lista" id="aporta-arch-lista">' + filasArchivosAportaHtml() + '</div>' +
         '</section>' +
       '</div>' +
     '</div>';
@@ -565,15 +794,16 @@
     if (bodyEl && scrollPos) bodyEl.scrollTop = scrollPos;
     _aportaModal.querySelector('.venue-picker-close').onclick = cerrarAportaAnfitrion;
     var btnG = _aportaModal.querySelector('#aporta-guardar');
-    if (btnG) btnG.onclick = guardarAportaAnfitrionUI;
+    if (btnG) btnG.onclick = function () { guardarAportaAnfitrionUI(); };
 
     enlazarServiciosAporta();
     enlazarInsumosAporta();
+    enlazarArchivosAporta();
 
     var btnAddServ = _aportaModal.querySelector('#aporta-add-serv');
     if (btnAddServ) {
       btnAddServ.onclick = function () {
-        _aportaDraft.servicios.push({ servicio: '', proveedor: '', telefono: '', llegada: '', hora: '', fin: '', notas: '' });
+        _aportaDraft.servicios.push({ _id: '', _origIdx: -1, servicio: '', proveedor: '', telefono: '', llegada: '', hora: '', fin: '', notas: '', estado: 'pendiente', nota: '', revisado: '', quitar: false, _orig: null });
         _aportaSucio = true;
         var wrap = _aportaModal.querySelector('#aporta-serv-lista');
         if (wrap) wrap.innerHTML = filasServiciosAportaHtml();
@@ -587,7 +817,7 @@
     var btnAddIns = _aportaModal.querySelector('#aporta-add-ins');
     if (btnAddIns) {
       btnAddIns.onclick = function () {
-        _aportaDraft.insumos.push({ insumo: '', cantidad: '', notas: '' });
+        _aportaDraft.insumos.push({ _id: '', _origIdx: -1, insumo: '', cantidad: '', notas: '', estado: 'pendiente', nota: '', revisado: '', quitar: false, _orig: null });
         _aportaSucio = true;
         var wrap = _aportaModal.querySelector('#aporta-ins-lista');
         if (wrap) wrap.innerHTML = filasInsumosAportaHtml();
@@ -598,11 +828,51 @@
       };
     }
 
+    var btnDelAl = _aportaModal.querySelector('#aporta-del-al');
+    if (btnDelAl) {
+      btnDelAl.onclick = function () {
+        if (!confirm('Los alimentos ya estaban aprobados por Primavera. ¿Enviar solicitud para quitarlos?')) return;
+        AL_KEYS.forEach(function (k) { al[k] = al._orig[k]; });
+        al.quitar = true;
+        al.estado = 'pendiente';
+        _aportaSucio = true;
+        pintarAportaAnfitrion();
+      };
+    }
+    var btnUndoAl = _aportaModal.querySelector('#aporta-undo-al');
+    if (btnUndoAl) {
+      btnUndoAl.onclick = function () {
+        al.quitar = false;
+        al.estado = (al._orig && al._orig.estado) || 'pendiente';
+        pintarAportaAnfitrion();
+      };
+    }
+    var btnDelBeb = _aportaModal.querySelector('#aporta-del-beb');
+    if (btnDelBeb) {
+      btnDelBeb.onclick = function () {
+        if (!confirm('Las bebidas ya estaban aprobadas por Primavera. ¿Enviar solicitud para quitarlas?')) return;
+        BEB_KEYS.forEach(function (k) { beb[k] = beb._orig[k]; });
+        beb.quitar = true;
+        beb.estado = 'pendiente';
+        _aportaSucio = true;
+        pintarAportaAnfitrion();
+      };
+    }
+    var btnUndoBeb = _aportaModal.querySelector('#aporta-undo-beb');
+    if (btnUndoBeb) {
+      btnUndoBeb.onclick = function () {
+        beb.quitar = false;
+        beb.estado = (beb._orig && beb._orig.estado) || 'pendiente';
+        pintarAportaAnfitrion();
+      };
+    }
+
     Array.prototype.forEach.call(_aportaModal.querySelectorAll('[data-ak]'), function (inp) {
       var k = inp.getAttribute('data-ak');
       inp.oninput = inp.onchange = function () {
         _aportaDraft.alimentos[k] = inp.value;
         _aportaSucio = true;
+        _actualizarChipAlimentos();
         actualizarEstadoAporta();
       };
     });
@@ -611,9 +881,55 @@
       inp.oninput = inp.onchange = function () {
         _aportaDraft.bebidas[k] = inp.value;
         _aportaSucio = true;
+        _actualizarChipBebidas();
         actualizarEstadoAporta();
       };
     });
+
+    var fileInp = _aportaModal.querySelector('#aporta-file-input');
+    if (fileInp) {
+      fileInp.onchange = function () {
+        var file = fileInp.files && fileInp.files[0];
+        fileInp.value = '';
+        if (!file || _aportaSubiendo) return;
+        if (file.size > 10 * 1024 * 1024) {
+          toast('El archivo pesa más de 10 MB. Reduce su tamaño e intenta de nuevo.', 'error');
+          return;
+        }
+        if (!PE() || !PE().subirArchivoAporta) {
+          toast('No está disponible la carga de archivos en este momento.', 'error');
+          return;
+        }
+        var estabaSucio = _aportaSucio;
+        _aportaSubiendo = true;
+        var txtEl = _aportaModal.querySelector('#aporta-upload-txt');
+        if (txtEl) txtEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Subiendo…';
+        actualizarEstadoAporta();
+        toast('Subiendo archivo…', 'info');
+        PE().subirArchivoAporta(file).then(function (meta) {
+          _aportaSubiendo = false;
+          _aportaDraft.archivos.push(meta);
+          if (!estabaSucio) {
+            guardarAportaAnfitrionUI('Archivo subido y enviado a Primavera para revisión.');
+          } else {
+            _aportaSucio = true;
+            var wrap = _aportaModal.querySelector('#aporta-arch-lista');
+            if (wrap) wrap.innerHTML = filasArchivosAportaHtml();
+            enlazarArchivosAporta();
+            var tEl = _aportaModal.querySelector('#aporta-upload-txt');
+            if (tEl) tEl.textContent = 'Subir PDF o imagen';
+            actualizarEstadoAporta();
+            toast('Archivo subido. Pulsa "Guardar cambios" para enviarlo junto con tus cambios.', 'success');
+          }
+        }, function (err) {
+          _aportaSubiendo = false;
+          var tEl = _aportaModal.querySelector('#aporta-upload-txt');
+          if (tEl) tEl.textContent = 'Subir PDF o imagen';
+          actualizarEstadoAporta();
+          toast('No se pudo subir el archivo: ' + (err && err.message ? err.message : err), 'error');
+        });
+      };
+    }
   }
 
   function abrirAportaAnfitrion() {
@@ -621,6 +937,7 @@
     if (_rol !== 'anfitrion' && !(PE() && PE().isPlanner && PE().isPlanner())) return;
     _aportaSucio = false;
     _aportaGuardando = false;
+    _aportaSubiendo = false;
     cargarBorradorAporta();
     if (!_aportaModal) {
       _aportaModal = document.createElement('div');

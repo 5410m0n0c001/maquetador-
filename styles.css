@@ -3432,8 +3432,70 @@ body.modo-vista .venue-picker-overlay {
 .aporta-brief-sub li { margin-bottom: 3px; }
 .aporta-brief-pre { white-space: pre-line; margin-top: 2px; }
 .aporta-brief-nota { font-size: 12px; color: #cbd5e1; margin-top: 2px; }
+.aporta-item-head-l { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.aporta-item.is-quitar, .aporta-grid.is-quitar, .aporta-ins-wrap.is-quitar, .aporta-rev-card.is-quitar { opacity: 0.72; border-style: dashed; }
+.aporta-subtitulo-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.aporta-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 600;
+  letter-spacing: 0.02em; text-transform: none; vertical-align: middle;
+}
+.aporta-chip.chip-pend { background: rgba(251, 191, 36, 0.18); color: #fcd34d; border: 1px solid rgba(251, 191, 36, 0.45); }
+.aporta-chip.chip-ok { background: rgba(34, 197, 94, 0.2); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.45); }
+.aporta-chip.chip-no { background: rgba(246, 92, 122, 0.22); color: #fda4af; border: 1px solid rgba(246, 92, 122, 0.5); }
+.aporta-chip.chip-quitar { background: rgba(249, 115, 22, 0.22); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.5); }
+.aporta-nota-planner {
+  margin: 4px 0 6px; padding: 6px 9px; border-radius: 7px; font-size: 12px;
+  background: rgba(246, 92, 122, 0.12); border-left: 3px solid #F65C7A; color: #f8f4ef;
+}
+.aporta-ins-wrap { display: flex; flex-direction: column; gap: 4px; padding-bottom: 4px; border-bottom: 1px dashed rgba(201, 169, 110, 0.18); }
+.aporta-ins-wrap:last-child { border-bottom: 0; }
+.aporta-ins-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.aporta-arch-ctrl { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.aporta-upload-lbl { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.aporta-arch-lista { display: flex; flex-direction: column; gap: 6px; }
+.aporta-arch-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(201, 169, 110, 0.28);
+  background: rgba(16, 11, 15, 0.35);
+}
+.aporta-arch-info { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; font-size: 13px; }
+.aporta-arch-info a { color: #f3dba4; text-decoration: underline; word-break: break-word; }
+.aporta-arch-kb { font-size: 11px; color: #cbd5e1; }
+.aporta-pend-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  margin: 10px 0; padding: 10px 12px; border-radius: 10px;
+  background: rgba(201, 169, 110, 0.16); border: 1px solid rgba(201, 169, 110, 0.55);
+}
+.aporta-pend-txt { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13.5px; color: #fff7ed; }
+.aporta-btn-rev { padding: 5px 10px; font-size: 12px; }
+.aporta-rev-modal { width: min(860px, 100%); }
+.aporta-rev-sec { margin-bottom: 12px; }
+.aporta-rev-sec h4 {
+  margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em;
+  color: #C9A96E; border-bottom: 1px solid rgba(201, 169, 110, 0.28); padding-bottom: 4px;
+}
+.aporta-rev-card {
+  border: 1px solid rgba(201, 169, 110, 0.3); border-radius: 10px;
+  padding: 10px 12px; margin-bottom: 8px; background: rgba(16, 11, 15, 0.42);
+}
+.aporta-rev-card-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  margin-bottom: 6px; font-size: 14px; color: #fff;
+}
+.aporta-rev-card-head a { color: #f3dba4; text-decoration: underline; }
+.aporta-rev-fields {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px;
+  font-size: 12.5px; color: #e2e8f0; margin-bottom: 6px;
+}
+.aporta-rev-fields .wide { grid-column: 1 / -1; white-space: pre-line; }
+.aporta-rev-fields span { color: #C9A96E; font-weight: 600; }
+.aporta-rev-fields a { color: #fda4af; }
+.aporta-rev-fecha { font-size: 11px; color: #94a3b8; margin-bottom: 6px; }
+.aporta-rev-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 @media (max-width: 700px) {
   .aporta-grid { grid-template-columns: 1fr; }
+  .aporta-rev-fields { grid-template-columns: 1fr; }
   .aporta-ins-head { display: none; }
   .aporta-ins-fila { grid-template-columns: 1fr 1fr 38px; }
   .aporta-ins-fila [data-ik="notas"] { grid-column: 1 / -1; }

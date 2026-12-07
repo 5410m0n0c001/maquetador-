@@ -537,15 +537,16 @@
       lines.push('Sin registros.');
       return lines.join('\n');
     }
+    var esAprob = function (x) { return !!(x && x.estado === 'aprobado' && !x.quitar); };
     var servs = (Array.isArray(ap.servicios) ? ap.servicios : []).filter(function (s) {
-      return s && (s.servicio || s.proveedor || s.llegada || s.hora || s.fin || s.notas);
+      return esAprob(s) && (s.servicio || s.proveedor || s.llegada || s.hora || s.fin || s.notas);
     });
     var al = (ap.alimentos && typeof ap.alimentos === 'object') ? ap.alimentos : {};
-    var hayAl = !!(al.tipo || al.descripcion || al.hora || al.fin || al.notas);
+    var hayAl = esAprob(al) && !!(al.tipo || al.descripcion || al.hora || al.fin || al.notas);
     var beb = (ap.bebidas && typeof ap.bebidas === 'object') ? ap.bebidas : {};
-    var hayBeb = !!(beb.descripcion || beb.notas);
+    var hayBeb = esAprob(beb) && !!(beb.descripcion || beb.notas);
     var ins = (Array.isArray(ap.insumos) ? ap.insumos : []).filter(function (x) {
-      return x && (x.insumo || x.cantidad || x.notas);
+      return esAprob(x) && (x.insumo || x.cantidad || x.notas);
     });
 
     if (!servs.length && !hayAl && !hayBeb && !ins.length) {
