@@ -13,6 +13,7 @@
   var SUPABASE_KEY = 'sb_publishable_z5o9iiif7jSmnG2rLi_seA_BYeKhph8'; // llave pública (publishable)
   var TABLE = 'maquetador_eventos';
   var BUCKET = 'maquetador-fotos';
+  var BUCKET_ARCHIVOS = 'maquetador-archivos'; // PDF e imágenes del anfitrión (hasta 10 MB)
   // La contraseña solo evita cambios accidentales: la información del evento es pública por diseño.
   var ADMIN_PASSWORD = 'PrimaveraMC';   // Alex — acceso Admin (máximos privilegios en todos los perfiles)
   var PLANNER_PASSWORD = 'PrimaveraVIP'; // Jessy y Richard — Planners
@@ -1114,9 +1115,9 @@
       .slice(0, 80) || 'archivo';
     var path = _event.id + '/aporta/' + Date.now() + '_' + safeName;
     var contentType = file.type || (/\.pdf$/i.test(file.name || '') ? 'application/pdf' : 'application/octet-stream');
-    return client().storage.from(BUCKET).upload(path, file, { contentType: contentType }).then(function (res) {
+    return client().storage.from(BUCKET_ARCHIVOS).upload(path, file, { contentType: contentType }).then(function (res) {
       if (res.error) throw res.error;
-      var pub = client().storage.from(BUCKET).getPublicUrl(path);
+      var pub = client().storage.from(BUCKET_ARCHIVOS).getPublicUrl(path);
       return {
         nombre: String(file.name || safeName),
         url: pub.data.publicUrl,
