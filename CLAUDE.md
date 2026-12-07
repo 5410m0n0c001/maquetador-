@@ -63,6 +63,7 @@ respétalos; si un evento no los cumple, avisa antes de corregirlo.
 - Lo que provee alguien más (campo `proveeOtro` del elemento, p. ej. 2 salas lounge del venue) sale en el plano pero NO en la requisición.
 - Café (en el menú o tornafiesta): `brief.cafeteras` cafeteras; tazas, azúcar, crema y cucharitas quedan en "Falta definir".
 - Periqueras con modelo elegido (`inventario.mesa`) ya no piden madera/metal; chisperos con su momento en el minuto solo piden quién los detona.
+- "Cabina inflable" (servicio de fotos) solo se detecta con "cabina inflable" o "inflable de fotos": botargas o vaquitas inflables no la piden en el plano.
 - Carretilla de elotes (`cart_elotes`): estación de snacks del plano; no hay en bodega, no va en la requisición.
 - Mesa de fotógrafos (`table_photographers`): la llevan los fotógrafos; solo va en el croquis (no cuenta lugares ni va en la requisición).
 - Back: `porteria` del elemento ("negra" | "dorada") define la portería en requisición y 3D; sin ella queda "elegir uno".

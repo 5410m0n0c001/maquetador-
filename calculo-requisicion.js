@@ -485,7 +485,7 @@
   // Servicios que deben tener su lugar en el plano: [nombre, cómo se escribe, tipo de elemento]
   var SERVICIOS_PLANO = [
     ['DJ', /(^|[^a-z])dj([^a-z]|$)/, /^dj_booth$/, 'dj_booth'], ['Pista de baile', /pista/, /^dancefloor/, 'dancefloor'],
-    ['Cabina inflable', /inflable/, /^photobooth_inflatable$/, 'photobooth_inflatable'], ['Cabina 360°', /cabina 360|(^|[^/] )360( |°|$)/, /^photobooth_360$/, 'photobooth_360'],
+    ['Cabina inflable', /cabina inflable|inflable de fotos/, /^photobooth_inflatable$/, 'photobooth_inflatable'], ['Cabina 360°', /cabina 360|(^|[^/] )360( |°|$)/, /^photobooth_360$/, 'photobooth_360'],
     ['Espejo selfie', /espejo/, /^photobooth_mirror$/, 'photobooth_mirror'], ['Robot LED', /robot/, /^robot_led$/, 'robot_led'],
     ['Chisperos', /chispero/, /^sparklers$/, 'sparklers'], ['Grupo norteño', /norteno/, /^vendor_norteno$/, 'vendor_norteno'],
     ['Grupo versátil', /versatil/, /^vendor_versatil$/, 'vendor_versatil'], ['Banda', /(^|[^a-z])banda([^a-z]|$)/, /^vendor_banda$/, 'vendor_banda'],

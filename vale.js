@@ -84,7 +84,7 @@
   // ── Servicios y equipo del evento (lo que no sale del inventario de bodega) ──
   // Nombre único para no repetir el mismo servicio que viene del brief, de los proveedores y del plano
   var CANON = [
-    ['DJ', /(^|\W)dj(\W|$)|dj_booth/], ['Pista de baile', /pista|dancefloor/], ['Cabina inflable', /inflable|photobooth_inflatable/],
+    ['DJ', /(^|\W)dj(\W|$)|dj_booth/], ['Pista de baile', /pista|dancefloor/], ['Cabina inflable', /cabina inflable|inflable de fotos|photobooth_inflatable/],
     ['Cabina 360°', /360/], ['Espejo selfie', /espejo|photobooth_mirror/], ['Magazine Cover Booth', /magazine/], ['Robot LED', /robot/],
     ['Show men (cabezones)', /show ?men|cabezones|showmen/], ['Chisperos', /chispero|sparklers|detonacion/], ['Mariachi', /mariachi/],
     ['Saxofonista', /saxo/], ['Grupo norteño', /norteno/], ['Grupo versátil', /versatil/], ['Chinelos', /chinelo/], ['Banda', /(^| )banda( |$)|vendor_banda/], ['Fotografía y video', /fotografia|foto y video/], ['Pantalla / proyección', /pantalla|projector|laser/], ['Pastel', /pastel/]
