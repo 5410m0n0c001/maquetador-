@@ -3074,7 +3074,61 @@
     for (var vp = 0; vp < (provs.length ? 2 : 4); vp++) {
       html += '<tr class="vacia"><td>' + renglon('') + '</td><td>' + renglon('Nombre:') + renglon('Tel.:') + '</td><td>' + renglon('Llega:') + renglon('Inicia:') + renglon('Termina:') + '</td><td>' + renglon('') + renglon('') + '</td></tr>';
     }
-    html += '</tbody></table></section>';
+    html += '</tbody></table>';
+    // Sub-bloque "Lo que trae el anfitrión" (data.aportaAnfitrion): solo si hay contenido
+    var ap = (data.aportaAnfitrion && typeof data.aportaAnfitrion === 'object') ? data.aportaAnfitrion : null;
+    if (ap) {
+      var apServs = (Array.isArray(ap.servicios) ? ap.servicios : []).filter(function (s) {
+        return s && (s.servicio || s.proveedor || s.telefono || s.llegada || s.hora || s.fin || s.notas);
+      });
+      var apAl = ap.alimentos && typeof ap.alimentos === 'object' ? ap.alimentos : {};
+      var tieneApAl = !!(apAl.tipo || apAl.descripcion || apAl.hora || apAl.fin || apAl.notas);
+      var apBeb = ap.bebidas && typeof ap.bebidas === 'object' ? ap.bebidas : {};
+      var tieneApBeb = !!(apBeb.descripcion || apBeb.notas);
+      var apIns = (Array.isArray(ap.insumos) ? ap.insumos : []).filter(function (x) {
+        return x && (x.insumo || x.cantidad || x.notas);
+      });
+      if (apServs.length || tieneApAl || tieneApBeb || apIns.length) {
+        html += '<div class="mod largo" style="margin-top:8px"><h3>Lo que trae el anfitrión</h3>';
+        if (apServs.length) {
+          html += '<div class="fila"><div class="k">Servicios / amenidades</div><div class="v">' + apServs.map(function (s) {
+            var hor = [s.hora && h12(s.hora), s.fin && h12(s.fin)].filter(Boolean).join(' – ');
+            return '<div>• ' + [
+              s.servicio && '<b>' + esc(s.servicio) + '</b>',
+              s.proveedor && esc(s.proveedor),
+              s.telefono && esc(s.telefono),
+              s.llegada && ('Llega ' + esc(h12(s.llegada))),
+              hor && ('Horario ' + esc(hor)),
+              s.notas && esc(s.notas)
+            ].filter(Boolean).join(' · ') + '</div>';
+          }).join('') + '</div></div>';
+        }
+        if (tieneApAl) {
+          var horAl = [apAl.hora && h12(apAl.hora), apAl.fin && h12(apAl.fin)].filter(Boolean).join(' – ');
+          var cabAl = [apAl.tipo && '<b>' + esc(apAl.tipo) + '</b>', horAl && ('Horario ' + esc(horAl))].filter(Boolean).join(' · ');
+          html += '<div class="fila"><div class="k">Alimentos</div><div class="v">' +
+            (cabAl ? '<div>' + cabAl + '</div>' : '') +
+            (apAl.descripcion ? '<div>' + esc(apAl.descripcion) + '</div>' : '') +
+            (apAl.notas ? '<div class="muted">Notas: ' + esc(apAl.notas) + '</div>' : '') + '</div></div>';
+        }
+        if (tieneApBeb) {
+          html += '<div class="fila"><div class="k">Bebidas</div><div class="v">' +
+            (apBeb.descripcion ? '<div>' + esc(apBeb.descripcion) + '</div>' : '') +
+            (apBeb.notas ? '<div class="muted">Notas: ' + esc(apBeb.notas) + '</div>' : '') + '</div></div>';
+        }
+        if (apIns.length) {
+          html += '<div class="fila"><div class="k">Insumos</div><div class="v">' + apIns.map(function (x) {
+            return '<div>• ' + [
+              x.insumo && '<b>' + esc(x.insumo) + '</b>',
+              x.cantidad && esc(x.cantidad),
+              x.notas && esc(x.notas)
+            ].filter(Boolean).join(' · ') + '</div>';
+          }).join('') + '</div></div>';
+        }
+        html += '</div>';
+      }
+    }
+    html += '</section>';
 
     // Montaje: una sola sección. Cada montaje (mesas iguales) con su foto grande y debajo lo que lleva;
     // después las demás fotos, el cóctel y las notas que no están en ninguna foto

@@ -862,6 +862,115 @@
     });
   }
 
+  // Normaliza data.aportaAnfitrion antes de guardar
+  function normalizarAportaAnfitrion(raw) {
+    raw = raw && typeof raw === 'object' ? raw : {};
+    var servs = (Array.isArray(raw.servicios) ? raw.servicios : []).map(function (s) {
+      s = s || {};
+      return {
+        servicio: String(s.servicio || '').trim(),
+        proveedor: String(s.proveedor || '').trim(),
+        telefono: String(s.telefono || '').trim(),
+        llegada: String(s.llegada || '').trim(),
+        hora: String(s.hora || '').trim(),
+        fin: String(s.fin || '').trim(),
+        notas: String(s.notas || '').trim()
+      };
+    }).filter(function (s) {
+      return s.servicio || s.proveedor || s.telefono || s.llegada || s.hora || s.fin || s.notas;
+    });
+    var al = raw.alimentos && typeof raw.alimentos === 'object' ? raw.alimentos : {};
+    var alimentos = {
+      tipo: String(al.tipo || '').trim(),
+      descripcion: String(al.descripcion || '').trim(),
+      hora: String(al.hora || '').trim(),
+      fin: String(al.fin || '').trim(),
+      notas: String(al.notas || '').trim()
+    };
+    var beb = raw.bebidas && typeof raw.bebidas === 'object' ? raw.bebidas : {};
+    var bebidas = {
+      descripcion: String(beb.descripcion || '').trim(),
+      notas: String(beb.notas || '').trim()
+    };
+    var insumos = (Array.isArray(raw.insumos) ? raw.insumos : []).map(function (it) {
+      it = it || {};
+      return {
+        insumo: String(it.insumo || '').trim(),
+        cantidad: String(it.cantidad || '').trim(),
+        notas: String(it.notas || '').trim()
+      };
+    }).filter(function (it) {
+      return it.insumo || it.cantidad || it.notas;
+    });
+    return {
+      servicios: servs,
+      alimentos: alimentos,
+      bebidas: bebidas,
+      insumos: insumos,
+      actualizado: new Date().toISOString()
+    };
+  }
+
+  // Guardado de data.aportaAnfitrion desde el panel del anfitrión ("Servicios y alimentos que traemos").
+  // Lee la versión más reciente del evento, fusiona SOLO data.aportaAnfitrion y guarda con saveNow(false, true)
+  // reutilizando el control updated_at y la sesión de contraseña del anfitrión.
+  function guardarAportaAnfitrion(aporta) {
+    if (!_event || !(_rolVista === 'anfitrion' || _isPlanner) || !client()) {
+      return Promise.resolve('error');
+    }
+    var evId = _event.id;
+    var limpio = normalizarAportaAnfitrion(aporta);
+    var previoData = _event.data;
+    var previoUpdated = _event.updated_at;
+    var previoPlano = _planoGuardado;
+    var previoNombre = _event.nombre;
+    var previoFecha = _event.fecha_evento;
+    var previoVenue = _event.venue_id;
+    return client().from(TABLE).select('*').eq('id', evId).maybeSingle().then(function (res) {
+      if (!_event || _event.id !== evId) return 'error';
+      if (res.error || !res.data) {
+        console.warn('[Eventos] Error al leer evento antes de guardar aportaAnfitrion:', res.error);
+        return 'error';
+      }
+      var fresh = res.data;
+      var freshData = Object.assign(emptyData(), fresh.data || {});
+      freshData.montaje = Object.assign({ fotos: [] }, freshData.montaje || {});
+      if (!Array.isArray(freshData.proveedores)) freshData.proveedores = [];
+      freshData.aportaAnfitrion = limpio;
+      _event.nombre = fresh.nombre;
+      _event.fecha_evento = fresh.fecha_evento;
+      _event.venue_id = fresh.venue_id;
+      _event.updated_at = fresh.updated_at;
+      _event.data = freshData;
+      _planoGuardado = JSON.parse(JSON.stringify(freshData.layout || null));
+      _conflictoAvisado = false;
+      var p = saveNow(false, true);
+      if (!p) {
+        _event.nombre = previoNombre;
+        _event.fecha_evento = previoFecha;
+        _event.venue_id = previoVenue;
+        _event.updated_at = previoUpdated;
+        _event.data = previoData;
+        _planoGuardado = previoPlano;
+        return 'error';
+      }
+      return p.then(function (r) {
+        if (r !== 'ok') {
+          _event.nombre = previoNombre;
+          _event.fecha_evento = previoFecha;
+          _event.venue_id = previoVenue;
+          _event.updated_at = previoUpdated;
+          _event.data = previoData;
+          _planoGuardado = previoPlano;
+        }
+        return r;
+      });
+    }, function (err) {
+      console.warn('[Eventos] Sin conexión al guardar aportaAnfitrion:', err);
+      return 'error';
+    });
+  }
+
   // Botón Guardar: actualiza el evento abierto en ese momento (mismo evento, mismo nombre)
   function guardarAhora() {
     if (!_event) return;
@@ -2248,6 +2357,75 @@
     return html;
   }
 
+  function aportaAnfitrionResumenHtml(ap) {
+    ap = ap && typeof ap === 'object' ? ap : {};
+    var servs = (Array.isArray(ap.servicios) ? ap.servicios : []).filter(function (s) {
+      return s && (s.servicio || s.proveedor || s.telefono || s.llegada || s.hora || s.fin || s.notas);
+    });
+    var al = ap.alimentos && typeof ap.alimentos === 'object' ? ap.alimentos : {};
+    var tieneAl = !!(al.tipo || al.descripcion || al.hora || al.fin || al.notas);
+    var beb = ap.bebidas && typeof ap.bebidas === 'object' ? ap.bebidas : {};
+    var tieneBeb = !!(beb.descripcion || beb.notas);
+    var ins = (Array.isArray(ap.insumos) ? ap.insumos : []).filter(function (x) {
+      return x && (x.insumo || x.cantidad || x.notas);
+    });
+    var hayAlgo = servs.length || tieneAl || tieneBeb || ins.length;
+    var actTxt = '';
+    if (ap.actualizado) {
+      try {
+        var dt = new Date(ap.actualizado);
+        if (!isNaN(dt.getTime())) {
+          actTxt = ' · Actualizado ' + dt.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }) + ' ' +
+            dt.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+        }
+      } catch (e) { /* noop */ }
+    }
+    var html = '<div class="aporta-brief-box">' +
+      '<div class="aporta-brief-head"><strong><i class="fa-solid fa-utensils"></i> Lo que trae el anfitrión</strong>' +
+      (actTxt ? '<span class="aporta-brief-act">' + esc(actTxt) + '</span>' : '') + '</div>' +
+      '<p class="panel-hint" style="margin-bottom:8px">Lo captura el anfitrión desde su acceso; el planner lo pasa al minuto a minuto.</p>';
+    if (!hayAlgo) {
+      html += '<p class="brief-empty">El anfitrión todavía no ha capturado servicios, alimentos, bebidas ni insumos.</p></div>';
+      return html;
+    }
+    if (servs.length) {
+      html += '<div class="aporta-brief-sub"><b>Servicios / amenidades externas</b><ul>' + servs.map(function (s) {
+        var partes = [];
+        if (s.servicio) partes.push('<strong>' + esc(s.servicio) + '</strong>');
+        if (s.proveedor) partes.push(esc(s.proveedor));
+        if (s.telefono) partes.push('<a href="tel:' + esc(s.telefono) + '">' + esc(s.telefono) + '</a>');
+        if (s.llegada) partes.push('llega ' + esc(hora12(s.llegada)));
+        var hor = [s.hora && hora12(s.hora), s.fin && hora12(s.fin)].filter(Boolean).join(' – ');
+        if (hor) partes.push('horario ' + esc(hor));
+        if (s.notas) partes.push(esc(s.notas));
+        return '<li>' + partes.join(' · ') + '</li>';
+      }).join('') + '</ul></div>';
+    }
+    if (tieneAl) {
+      var horAl = [al.hora && hora12(al.hora), al.fin && hora12(al.fin)].filter(Boolean).join(' – ');
+      html += '<div class="aporta-brief-sub"><b>Alimentos</b>' +
+        '<div>' + [al.tipo && '<strong>' + esc(al.tipo) + '</strong>', horAl && ('horario ' + esc(horAl))].filter(Boolean).join(' · ') + '</div>' +
+        (al.descripcion ? '<div class="aporta-brief-pre">' + esc(al.descripcion) + '</div>' : '') +
+        (al.notas ? '<div class="aporta-brief-nota"><b>Notas:</b> ' + esc(al.notas) + '</div>' : '') + '</div>';
+    }
+    if (tieneBeb) {
+      html += '<div class="aporta-brief-sub"><b>Bebidas</b>' +
+        (beb.descripcion ? '<div class="aporta-brief-pre">' + esc(beb.descripcion) + '</div>' : '') +
+        (beb.notas ? '<div class="aporta-brief-nota"><b>Notas:</b> ' + esc(beb.notas) + '</div>' : '') + '</div>';
+    }
+    if (ins.length) {
+      html += '<div class="aporta-brief-sub"><b>Insumos que traen</b><ul>' + ins.map(function (it) {
+        var p = [];
+        if (it.insumo) p.push('<strong>' + esc(it.insumo) + '</strong>');
+        if (it.cantidad) p.push(esc(it.cantidad));
+        if (it.notas) p.push(esc(it.notas));
+        return '<li>' + p.join(' · ') + '</li>';
+      }).join('') + '</ul></div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
   // Orden del minuto a minuto: lo que pasa antes de las 6:00 es madrugada del día siguiente
   function minutosDelEvento(h) {
     if (!h) return 9999;
@@ -2704,7 +2882,7 @@
         html += minutoHtml(d.minuto || [], ro, d.proveedores);
       }
       else if (sec.id === 'montaje_elegido') html += montajeHtml(d.montaje || { fotos: [] }, ro);
-      else if (sec.id === 'proveedores') html += proveedoresHtml(d.proveedores || [], ro);
+      else if (sec.id === 'proveedores') html += proveedoresHtml(d.proveedores || [], ro) + aportaAnfitrionResumenHtml(d.aportaAnfitrion);
       else {
         var parts = sec.fields
           .filter(function (f) { return !(oculto && f.internal); })
@@ -3020,6 +3198,7 @@
     rolVista: function () { return _rolVista; },
     esAnfitrion: function () { return _rolVista === 'anfitrion' && _permitidos.length > 0; },
     guardarMesasAnfitrion: guardarMesasAnfitrion,
+    guardarAportaAnfitrion: guardarAportaAnfitrion,
     pedirClavePlanner: pedirClavePlanner,
     capitanes: function () { return CAPITANES.map(function (c) { return c.nombre; }); },
     client: client,

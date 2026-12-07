@@ -437,6 +437,36 @@
     if (invitados && !conLista) pendientes.push('Falta definir cuántas sillas va en cada mesa: depende de la lista de invitados.');
     // Lo que el anfitrión tiene que afinar (también lo ve en su minuto a minuto)
     (d.pendientesAnfitrion || []).forEach(function (p) { if (p) pendientes.push('Con el anfitrión: ' + p); });
+    // Lo que trae el anfitrión (data.aportaAnfitrion): horarios faltantes o servicios aún sin pasar al minuto a minuto
+    var aporta = d.aportaAnfitrion && typeof d.aportaAnfitrion === 'object' ? d.aportaAnfitrion : null;
+    if (aporta) {
+      var minActs = (d.minuto || []).map(function (m) { return norm(m && m.actividad); });
+      var fmtHora12 = function (h) {
+        var m = /^(\d{1,2}):(\d{2})/.exec(String(h || '').trim());
+        if (!m) return String(h || '').trim();
+        var H = parseInt(m[1], 10);
+        return ((H % 12) || 12) + ':' + m[2] + ' ' + (H < 12 ? 'AM' : 'PM');
+      };
+      (Array.isArray(aporta.servicios) ? aporta.servicios : []).forEach(function (s) {
+        if (!s || typeof s !== 'object') return;
+        var nom = String(s.servicio || s.proveedor || '').trim();
+        if (!nom) return;
+        var hora = String(s.hora || '').trim();
+        if (!hora) {
+          pendientes.push('Del anfitrión: ' + nom + ' — falta la hora (y de llegada/instalación)');
+        } else {
+          var nomN = norm(nom);
+          var enMinuto = minActs.some(function (a) { return a && a.indexOf(nomN) > -1; });
+          if (!enMinuto) {
+            pendientes.push('Del anfitrión: ' + nom + ' a las ' + fmtHora12(hora) + ' — agregarlo al minuto a minuto');
+          }
+        }
+      });
+      var al = aporta.alimentos && typeof aporta.alimentos === 'object' ? aporta.alimentos : null;
+      if (al && (String(al.tipo || '').trim() || String(al.descripcion || '').trim()) && !String(al.hora || '').trim()) {
+        pendientes.push('Del anfitrión: alimentos — falta horario');
+      }
+    }
     if (copasSinReparto) pendientes.push('Copas: hay mesas con dos copas sin reparto definido; se calculó mitad y mitad (una copa por lugar). Indica en la mesa cuántos lugares llevan la copa 1.');
     return { items: items, pendientes: pendientes, lugares: L };
   }

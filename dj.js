@@ -265,6 +265,372 @@
     if (pc && !yaCompleta) setTimeout(function () { pc.click(); }, 50);
   }
 
+  // ── Panel "Servicios y alimentos que traemos" (solo perfil anfitriones) ──
+  var TIPOS_ALIMENTOS = [
+    '',
+    'Menú completo (tiempos)',
+    'Platillos sueltos',
+    'Buffet',
+    'Taquiza',
+    'Snacks / botanas',
+    'Otro'
+  ];
+  var _aportaModal = null;
+  var _aportaDraft = null;
+  var _aportaSucio = false;
+  var _aportaGuardando = false;
+
+  function toast(m, t) { if (window.App && window.App.showToast) window.App.showToast(m, t); }
+
+  function cargarBorradorAporta() {
+    var ev = evento();
+    var ap = (ev && ev.data && ev.data.aportaAnfitrion && typeof ev.data.aportaAnfitrion === 'object') ? ev.data.aportaAnfitrion : {};
+    var al = ap.alimentos && typeof ap.alimentos === 'object' ? ap.alimentos : {};
+    var beb = ap.bebidas && typeof ap.bebidas === 'object' ? ap.bebidas : {};
+    _aportaDraft = {
+      servicios: (Array.isArray(ap.servicios) ? ap.servicios : []).map(function (s) {
+        s = s || {};
+        return {
+          servicio: String(s.servicio || ''),
+          proveedor: String(s.proveedor || ''),
+          telefono: String(s.telefono || ''),
+          llegada: String(s.llegada || ''),
+          hora: String(s.hora || ''),
+          fin: String(s.fin || ''),
+          notas: String(s.notas || '')
+        };
+      }),
+      alimentos: {
+        tipo: String(al.tipo || ''),
+        descripcion: String(al.descripcion || ''),
+        hora: String(al.hora || ''),
+        fin: String(al.fin || ''),
+        notas: String(al.notas || '')
+      },
+      bebidas: {
+        descripcion: String(beb.descripcion || ''),
+        notas: String(beb.notas || '')
+      },
+      insumos: (Array.isArray(ap.insumos) ? ap.insumos : []).map(function (it) {
+        it = it || {};
+        return {
+          insumo: String(it.insumo || ''),
+          cantidad: String(it.cantidad || ''),
+          notas: String(it.notas || '')
+        };
+      }),
+      actualizado: String(ap.actualizado || '')
+    };
+  }
+
+  function resumenAportaHtml() {
+    var d = _aportaDraft || { servicios: [], alimentos: {}, bebidas: {}, insumos: [] };
+    var nServ = d.servicios.filter(function (s) { return String(s.servicio || s.proveedor || '').trim(); }).length;
+    var nIns = d.insumos.filter(function (x) { return String(x.insumo || '').trim(); }).length;
+    var hayAl = !!(String(d.alimentos.tipo || '').trim() || String(d.alimentos.descripcion || '').trim());
+    var hayBeb = !!String(d.bebidas.descripcion || '').trim();
+    var partes = [];
+    if (nServ) partes.push('<b>' + nServ + '</b> servicio' + (nServ === 1 ? '' : 's'));
+    if (hayAl) partes.push('<b>Alimentos</b>' + (d.alimentos.tipo ? ' (' + esc(d.alimentos.tipo) + ')' : ''));
+    if (hayBeb) partes.push('<b>Bebidas</b>');
+    if (nIns) partes.push('<b>' + nIns + '</b> insumo' + (nIns === 1 ? '' : 's'));
+    var texto = partes.length ? partes.join(' · ') : 'Aún no hay servicios, alimentos ni insumos registrados.';
+    if (d.actualizado) {
+      try {
+        var dt = new Date(d.actualizado);
+        if (!isNaN(dt.getTime())) {
+          texto += ' <span style="opacity:.75;font-size:12px">· Guardado ' +
+            esc(dt.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }) + ' ' +
+            dt.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })) + '</span>';
+        }
+      } catch (e) { /* noop */ }
+    }
+    return texto;
+  }
+
+  function actualizarEstadoAporta() {
+    if (!_aportaModal || !_aportaModal.isConnected) return;
+    var resEl = _aportaModal.querySelector('#aporta-resumen');
+    if (resEl) resEl.innerHTML = resumenAportaHtml();
+    var btn = _aportaModal.querySelector('#aporta-guardar');
+    if (btn) {
+      btn.disabled = _aportaGuardando;
+      btn.innerHTML = _aportaGuardando
+        ? '<i class="fa-solid fa-spinner fa-spin"></i> Guardando…'
+        : '<i class="fa-solid fa-floppy-disk"></i> ' + (_aportaSucio ? 'Guardar cambios' : 'Guardar');
+    }
+    var badge = _aportaModal.querySelector('#aporta-estado-sucio');
+    if (badge) badge.classList.toggle('hidden', !_aportaSucio || _aportaGuardando);
+  }
+
+  function filasServiciosAportaHtml() {
+    var list = (_aportaDraft && _aportaDraft.servicios) || [];
+    if (!list.length) {
+      return '<p class="inv-vacia">Sin servicios o amenidades externas registradas todavía.</p>';
+    }
+    return list.map(function (s, idx) {
+      return '<div class="aporta-item" data-serv-idx="' + idx + '">' +
+        '<div class="aporta-item-head">' +
+          '<span>Servicio ' + (idx + 1) + '</span>' +
+          '<button type="button" class="btn-icon-sm anf-quitar aporta-del-serv" title="Quitar servicio" aria-label="Quitar servicio"><i class="fa-solid fa-xmark"></i></button>' +
+        '</div>' +
+        '<div class="aporta-grid">' +
+          '<div class="aporta-campo"><label class="form-label">Servicio / amenidad</label>' +
+            '<input type="text" class="form-input" data-sk="servicio" placeholder="Ej: Mariachi, mesa de dulces, fotógrafo…" value="' + esc(s.servicio) + '"></div>' +
+          '<div class="aporta-campo"><label class="form-label">Proveedor</label>' +
+            '<input type="text" class="form-input" data-sk="proveedor" placeholder="Nombre o empresa" value="' + esc(s.proveedor) + '"></div>' +
+          '<div class="aporta-campo"><label class="form-label">Teléfono</label>' +
+            '<input type="tel" class="form-input" data-sk="telefono" placeholder="WhatsApp o celular" value="' + esc(s.telefono) + '"></div>' +
+          '<div class="aporta-campo"><label class="form-label">Llegada / instalación</label>' +
+            '<input type="time" class="form-input" data-sk="llegada" value="' + esc(s.llegada) + '"></div>' +
+          '<div class="aporta-campo"><label class="form-label">Hora de la actividad</label>' +
+            '<input type="time" class="form-input" data-sk="hora" value="' + esc(s.hora) + '"></div>' +
+          '<div class="aporta-campo"><label class="form-label">Termina</label>' +
+            '<input type="time" class="form-input" data-sk="fin" value="' + esc(s.fin) + '"></div>' +
+          '<div class="aporta-campo aporta-wide"><label class="form-label">Notas</label>' +
+            '<input type="text" class="form-input" data-sk="notas" placeholder="Espacio, corriente, requerimientos o detalles…" value="' + esc(s.notas) + '"></div>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function filasInsumosAportaHtml() {
+    var list = (_aportaDraft && _aportaDraft.insumos) || [];
+    if (!list.length) {
+      return '<p class="inv-vacia">Sin insumos registrados todavía.</p>';
+    }
+    return '<div class="aporta-ins-head"><span>Insumo</span><span>Cantidad</span><span>Notas</span><span></span></div>' +
+      list.map(function (it, idx) {
+        return '<div class="aporta-ins-fila" data-ins-idx="' + idx + '">' +
+          '<input type="text" class="form-input" data-ik="insumo" placeholder="Ej: Hielo, desechables, botellas…" value="' + esc(it.insumo) + '">' +
+          '<input type="text" class="form-input" data-ik="cantidad" placeholder="Ej: 10 bolsas" value="' + esc(it.cantidad) + '">' +
+          '<input type="text" class="form-input" data-ik="notas" placeholder="Notas o a quién se entrega" value="' + esc(it.notas) + '">' +
+          '<button type="button" class="btn-icon-sm anf-quitar aporta-del-ins" title="Quitar insumo" aria-label="Quitar insumo"><i class="fa-solid fa-xmark"></i></button>' +
+        '</div>';
+      }).join('');
+  }
+
+  function enlazarServiciosAporta() {
+    if (!_aportaModal) return;
+    Array.prototype.forEach.call(_aportaModal.querySelectorAll('[data-serv-idx]'), function (card) {
+      var idx = parseInt(card.getAttribute('data-serv-idx'), 10);
+      var s = _aportaDraft.servicios[idx];
+      if (!s) return;
+      Array.prototype.forEach.call(card.querySelectorAll('[data-sk]'), function (inp) {
+        var k = inp.getAttribute('data-sk');
+        inp.oninput = inp.onchange = function () {
+          s[k] = inp.value;
+          _aportaSucio = true;
+          actualizarEstadoAporta();
+        };
+      });
+      var del = card.querySelector('.aporta-del-serv');
+      if (del) {
+        del.onclick = function () {
+          var nombre = String(s.servicio || s.proveedor || '').trim();
+          if (!confirm('¿Quitar ' + (nombre ? 'el servicio "' + nombre + '"' : 'este servicio') + '?')) return;
+          _aportaDraft.servicios.splice(idx, 1);
+          _aportaSucio = true;
+          var wrap = _aportaModal.querySelector('#aporta-serv-lista');
+          if (wrap) wrap.innerHTML = filasServiciosAportaHtml();
+          enlazarServiciosAporta();
+          actualizarEstadoAporta();
+        };
+      }
+    });
+  }
+
+  function enlazarInsumosAporta() {
+    if (!_aportaModal) return;
+    Array.prototype.forEach.call(_aportaModal.querySelectorAll('[data-ins-idx]'), function (fila) {
+      var idx = parseInt(fila.getAttribute('data-ins-idx'), 10);
+      var it = _aportaDraft.insumos[idx];
+      if (!it) return;
+      Array.prototype.forEach.call(fila.querySelectorAll('[data-ik]'), function (inp) {
+        var k = inp.getAttribute('data-ik');
+        inp.oninput = inp.onchange = function () {
+          it[k] = inp.value;
+          _aportaSucio = true;
+          actualizarEstadoAporta();
+        };
+      });
+      var del = fila.querySelector('.aporta-del-ins');
+      if (del) {
+        del.onclick = function () {
+          var nombre = String(it.insumo || '').trim();
+          if (!confirm('¿Quitar ' + (nombre ? 'el insumo "' + nombre + '"' : 'este insumo') + '?')) return;
+          _aportaDraft.insumos.splice(idx, 1);
+          _aportaSucio = true;
+          var wrap = _aportaModal.querySelector('#aporta-ins-lista');
+          if (wrap) wrap.innerHTML = filasInsumosAportaHtml();
+          enlazarInsumosAporta();
+          actualizarEstadoAporta();
+        };
+      }
+    });
+  }
+
+  function guardarAportaAnfitrionUI() {
+    if (_aportaGuardando) return;
+    if (!PE() || !PE().guardarAportaAnfitrion) {
+      toast('No está disponible el guardado en este momento.', 'error');
+      return;
+    }
+    _aportaGuardando = true;
+    actualizarEstadoAporta();
+    PE().guardarAportaAnfitrion(_aportaDraft).then(function (r) {
+      _aportaGuardando = false;
+      if (r === 'ok') {
+        _aportaSucio = false;
+        cargarBorradorAporta();
+        pintarAportaAnfitrion();
+        toast('Servicios y alimentos guardados.', 'success');
+      } else if (r === 'error') {
+        actualizarEstadoAporta();
+        toast('No se pudo guardar (sin conexión). Intenta de nuevo.', 'error');
+      } else {
+        actualizarEstadoAporta();
+      }
+    });
+  }
+
+  function cerrarAportaAnfitrion() {
+    if (_aportaGuardando) return;
+    if (_aportaSucio && !confirm('Tienes cambios sin guardar. ¿Salir sin guardar?')) return;
+    _aportaSucio = false;
+    if (_aportaModal) _aportaModal.remove();
+  }
+
+  function pintarAportaAnfitrion() {
+    if (!_aportaModal || !_aportaModal.isConnected) return;
+    var scrollPos = _aportaModal.querySelector('.aporta-body') ? _aportaModal.querySelector('.aporta-body').scrollTop : 0;
+    var ev = evento();
+    var al = _aportaDraft.alimentos;
+    var beb = _aportaDraft.bebidas;
+    var optsTipo = TIPOS_ALIMENTOS.map(function (t) {
+      return '<option value="' + esc(t) + '"' + (al.tipo === t ? ' selected' : '') + '>' + (t ? esc(t) : 'Selecciona una opción…') + '</option>';
+    }).join('');
+
+    _aportaModal.innerHTML = '<div class="venue-picker inv-modal anf-modal aporta-modal">' +
+      '<div class="venue-picker-head">' +
+        '<h2><i class="fa-solid fa-utensils"></i> Servicios y alimentos que traemos · ' + esc(ev ? ev.nombre : '') + '</h2>' +
+        '<button type="button" class="venue-picker-close" title="Cerrar"><i class="fa-solid fa-xmark"></i></button>' +
+      '</div>' +
+      '<div class="anf-barra-top">' +
+        '<div class="anf-resumen-wrap">' +
+          '<div class="anf-resumen" id="aporta-resumen">' + resumenAportaHtml() + '</div>' +
+          '<span class="anf-sucio' + (_aportaSucio ? '' : ' hidden') + '" id="aporta-estado-sucio">Cambios sin guardar</span>' +
+        '</div>' +
+        '<button type="button" class="event-btn active anf-btn-guardar" id="aporta-guardar"><i class="fa-solid fa-floppy-disk"></i> ' + (_aportaSucio ? 'Guardar cambios' : 'Guardar') + '</button>' +
+      '</div>' +
+      '<p class="staff-como anf-ayuda"><i class="fa-solid fa-circle-info"></i> Cuéntanos qué servicios, alimentos, bebidas o insumos contratas o traes por tu cuenta y a qué hora. Con eso el equipo de Primavera ajusta el minuto a minuto.</p>' +
+      '<div class="aporta-body">' +
+        '<section class="inv-mesa anf-mesa aporta-bloque">' +
+          '<div class="inv-mesa-head"><h4><i class="fa-solid fa-star"></i> Servicios / amenidades externas</h4></div>' +
+          '<div class="aporta-serv-lista" id="aporta-serv-lista">' + filasServiciosAportaHtml() + '</div>' +
+          '<button type="button" class="event-btn anf-add-btn" id="aporta-add-serv"><i class="fa-solid fa-plus"></i> Agregar servicio</button>' +
+        '</section>' +
+        '<section class="inv-mesa anf-mesa aporta-bloque">' +
+          '<div class="inv-mesa-head"><h4><i class="fa-solid fa-plate-wheat"></i> Alimentos y bebidas</h4></div>' +
+          '<div class="aporta-subtitulo">Alimentos</div>' +
+          '<div class="aporta-grid">' +
+            '<div class="aporta-campo"><label class="form-label" for="aporta-al-tipo">Tipo de alimentos</label>' +
+              '<select id="aporta-al-tipo" class="form-input" data-ak="tipo">' + optsTipo + '</select></div>' +
+            '<div class="aporta-campo"><label class="form-label" for="aporta-al-hora">Hora inicio</label>' +
+              '<input id="aporta-al-hora" type="time" class="form-input" data-ak="hora" value="' + esc(al.hora) + '"></div>' +
+            '<div class="aporta-campo"><label class="form-label" for="aporta-al-fin">Hora fin</label>' +
+              '<input id="aporta-al-fin" type="time" class="form-input" data-ak="fin" value="' + esc(al.fin) + '"></div>' +
+            '<div class="aporta-campo aporta-wide"><label class="form-label" for="aporta-al-desc">Descripción</label>' +
+              '<textarea id="aporta-al-desc" class="form-input form-textarea" rows="3" data-ak="descripcion" placeholder="Platillos, tiempos del menú, cuántas personas…">' + esc(al.descripcion) + '</textarea></div>' +
+            '<div class="aporta-campo aporta-wide"><label class="form-label" for="aporta-al-notas">Notas de alimentos</label>' +
+              '<input id="aporta-al-notas" type="text" class="form-input" data-ak="notas" placeholder="Menú infantil, alergias, quién calienta o sirve…" value="' + esc(al.notas) + '"></div>' +
+          '</div>' +
+          '<div class="aporta-subtitulo" style="margin-top:10px">Bebidas</div>' +
+          '<div class="aporta-grid">' +
+            '<div class="aporta-campo aporta-wide"><label class="form-label" for="aporta-beb-desc">Descripción</label>' +
+              '<textarea id="aporta-beb-desc" class="form-input form-textarea" rows="2" data-bk="descripcion" placeholder="Cerveza, botellas, refrescos, aguas, mezcladores…">' + esc(beb.descripcion) + '</textarea></div>' +
+            '<div class="aporta-campo aporta-wide"><label class="form-label" for="aporta-beb-notas">Notas de bebidas</label>' +
+              '<input id="aporta-beb-notas" type="text" class="form-input" data-bk="notas" placeholder="Enfriamiento, horario de descorche, entrega…" value="' + esc(beb.notas) + '"></div>' +
+          '</div>' +
+        '</section>' +
+        '<section class="inv-mesa anf-mesa aporta-bloque">' +
+          '<div class="inv-mesa-head"><h4><i class="fa-solid fa-boxes-stacked"></i> Insumos que traen (hielo, desechables, alcohol, decoración…)</h4></div>' +
+          '<div class="aporta-ins-lista" id="aporta-ins-lista">' + filasInsumosAportaHtml() + '</div>' +
+          '<button type="button" class="event-btn anf-add-btn" id="aporta-add-ins"><i class="fa-solid fa-plus"></i> Agregar insumo</button>' +
+        '</section>' +
+      '</div>' +
+    '</div>';
+
+    var bodyEl = _aportaModal.querySelector('.aporta-body');
+    if (bodyEl && scrollPos) bodyEl.scrollTop = scrollPos;
+    _aportaModal.querySelector('.venue-picker-close').onclick = cerrarAportaAnfitrion;
+    var btnG = _aportaModal.querySelector('#aporta-guardar');
+    if (btnG) btnG.onclick = guardarAportaAnfitrionUI;
+
+    enlazarServiciosAporta();
+    enlazarInsumosAporta();
+
+    var btnAddServ = _aportaModal.querySelector('#aporta-add-serv');
+    if (btnAddServ) {
+      btnAddServ.onclick = function () {
+        _aportaDraft.servicios.push({ servicio: '', proveedor: '', telefono: '', llegada: '', hora: '', fin: '', notas: '' });
+        _aportaSucio = true;
+        var wrap = _aportaModal.querySelector('#aporta-serv-lista');
+        if (wrap) wrap.innerHTML = filasServiciosAportaHtml();
+        enlazarServiciosAporta();
+        actualizarEstadoAporta();
+        var nuevo = _aportaModal.querySelector('[data-serv-idx="' + (_aportaDraft.servicios.length - 1) + '"] [data-sk="servicio"]');
+        if (nuevo) { nuevo.focus(); nuevo.scrollIntoView({ block: 'nearest' }); }
+      };
+    }
+
+    var btnAddIns = _aportaModal.querySelector('#aporta-add-ins');
+    if (btnAddIns) {
+      btnAddIns.onclick = function () {
+        _aportaDraft.insumos.push({ insumo: '', cantidad: '', notas: '' });
+        _aportaSucio = true;
+        var wrap = _aportaModal.querySelector('#aporta-ins-lista');
+        if (wrap) wrap.innerHTML = filasInsumosAportaHtml();
+        enlazarInsumosAporta();
+        actualizarEstadoAporta();
+        var nuevo = _aportaModal.querySelector('[data-ins-idx="' + (_aportaDraft.insumos.length - 1) + '"] [data-ik="insumo"]');
+        if (nuevo) { nuevo.focus(); nuevo.scrollIntoView({ block: 'nearest' }); }
+      };
+    }
+
+    Array.prototype.forEach.call(_aportaModal.querySelectorAll('[data-ak]'), function (inp) {
+      var k = inp.getAttribute('data-ak');
+      inp.oninput = inp.onchange = function () {
+        _aportaDraft.alimentos[k] = inp.value;
+        _aportaSucio = true;
+        actualizarEstadoAporta();
+      };
+    });
+    Array.prototype.forEach.call(_aportaModal.querySelectorAll('[data-bk]'), function (inp) {
+      var k = inp.getAttribute('data-bk');
+      inp.oninput = inp.onchange = function () {
+        _aportaDraft.bebidas[k] = inp.value;
+        _aportaSucio = true;
+        actualizarEstadoAporta();
+      };
+    });
+  }
+
+  function abrirAportaAnfitrion() {
+    if (!evento()) { toast('Abre un evento primero.', 'warning'); return; }
+    if (_rol !== 'anfitrion' && !(PE() && PE().isPlanner && PE().isPlanner())) return;
+    _aportaSucio = false;
+    _aportaGuardando = false;
+    cargarBorradorAporta();
+    if (!_aportaModal) {
+      _aportaModal = document.createElement('div');
+      _aportaModal.className = 'venue-picker-overlay inv-overlay anf-overlay aporta-overlay';
+      _aportaModal.addEventListener('click', function (e) { if (e.target === _aportaModal) cerrarAportaAnfitrion(); });
+    }
+    document.body.appendChild(_aportaModal);
+    pintarAportaAnfitrion();
+  }
+
   // ── Perfiles por acceso (DJ, meseros, invitados, anfitriones) ──
   var _rol = 'dj';
   function avatarPerfil(cls) {
@@ -289,7 +655,8 @@
       '<div class="venue-grid">' +
         '<button class="venue-card" data-ver="plano"><i class="fa-solid fa-cube"></i><strong>Plano en 3D</strong><span>En pantalla completa. Gíralo y acércate con los dedos o el mouse.</span></button>' +
         '<button class="venue-card" data-ver="minuto"><i class="fa-solid fa-clock"></i><strong>Minuto a minuto</strong><span>' + (_rol === 'mesero' ? 'Mesas, montaje, menú y horarios del evento.' : _rol === 'anfitrion' ? 'Pendientes, croquis, invitados por mesa y horarios del evento.' : 'Croquis y horarios del evento.') + '</span></button>' +
-        (_rol === 'anfitrion' ? '<button class="venue-card" data-ver="mesas"><i class="fa-solid fa-users"></i><strong>Asignar invitados</strong><span>Agrega o edita los invitados de cada mesa de tu evento.</span></button>' : '') +
+        (_rol === 'anfitrion' ? '<button class="venue-card" data-ver="mesas"><i class="fa-solid fa-users"></i><strong>Asignar invitados</strong><span>Agrega o edita los invitados de cada mesa de tu evento.</span></button>' +
+          '<button class="venue-card" data-ver="aporta"><i class="fa-solid fa-utensils"></i><strong>Servicios y alimentos que traemos</strong><span>Anota servicios externos, alimentos, bebidas e insumos que traes por tu cuenta y sus horarios.</span></button>' : '') +
         '<button class="venue-card venue-card-empty" data-ver="inicio"><i class="fa-solid fa-house"></i><strong>Mis eventos</strong><span>Volver al inicio para cambiar de evento.</span></button>' +
       '</div></div>';
     document.body.appendChild(m);
@@ -300,6 +667,7 @@
         if (v === 'inicio') { if (PE() && PE().irAlInicio) PE().irAlInicio(); return; }
         if (v === 'plano') verPlano3D();
         else if (v === 'mesas') { if (window.PEGInvitados && window.PEGInvitados.abrirAnfitrion) window.PEGInvitados.abrirAnfitrion(); }
+        else if (v === 'aporta') abrirAportaAnfitrion();
         else verMinuto();
       };
     });
@@ -318,14 +686,17 @@
       '<button type="button" class="event-btn" id="dj-inicio"><i class="fa-solid fa-house"></i> Inicio</button>' +
       '<button type="button" class="event-btn" id="dj-plano"><i class="fa-solid fa-cube"></i> Plano en 3D</button>' +
       '<button type="button" class="event-btn" id="dj-minuto"><i class="fa-solid fa-clock"></i> Minuto a minuto</button>' +
-      (_rol === 'anfitrion' ? '<button type="button" class="event-btn active" id="dj-mesas"><i class="fa-solid fa-users"></i> Asignar invitados</button>' : '');
+      (_rol === 'anfitrion' ? '<button type="button" class="event-btn active" id="dj-mesas"><i class="fa-solid fa-users"></i> Asignar invitados</button>' +
+        '<button type="button" class="event-btn" id="dj-aporta"><i class="fa-solid fa-utensils"></i> Servicios y alimentos que traemos</button>' : '');
     document.body.appendChild(barra);
     barra.querySelector('#dj-inicio').onclick = function () { if (PE() && PE().irAlInicio) PE().irAlInicio(); };
     barra.querySelector('#dj-plano').onclick = function () { if (evento()) verPlano3D(); };
     barra.querySelector('#dj-minuto').onclick = function () { if (evento()) verMinuto(); };
     var btnMesas = barra.querySelector('#dj-mesas');
     if (btnMesas) btnMesas.onclick = function () { if (evento() && window.PEGInvitados && window.PEGInvitados.abrirAnfitrion) window.PEGInvitados.abrirAnfitrion(); };
+    var btnAporta = barra.querySelector('#dj-aporta');
+    if (btnAporta) btnAporta.onclick = function () { if (evento()) abrirAportaAnfitrion(); };
   }
 
-  window.PEGDJ = { activar: activar, elegir: elegir, verPlano3D: verPlano3D, verMinuto: verMinuto, imprimir: imprimir, nombreDJ: nombreDJ };
+  window.PEGDJ = { activar: activar, elegir: elegir, verPlano3D: verPlano3D, verMinuto: verMinuto, imprimir: imprimir, nombreDJ: nombreDJ, abrirAportaAnfitrion: abrirAportaAnfitrion };
 })();
