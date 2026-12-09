@@ -93,6 +93,7 @@ respétalos; si un evento no los cumple, avisa antes de corregirlo.
 - Impresión: cada sección completa en su hoja (si no cabe en lo que queda, pasa entera a la siguiente con su título); solo invitados por mesa y vale de salida ocupan varias hojas. Hoja 1 = encabezado + información del evento (4 columnas) + mesas y lugares. Minuto a minuto y proveedores empiezan en hoja nueva, con letra más grande para llenarla. Montaje en una hoja (con sus notas); menú y staff comparten hoja. Los sobrantes y faltantes (vale vs plano) van al inicio de la sección del vale de salida. En el vale, el título de cada categoría no se queda solo al pie de la hoja.
 - El croquis va al PDF como IMAGEN (JPEG, `_croquisComoImagen`), no como SVG: con SVG (filtros, transparencias, hoja girada) la hoja sale en blanco en visores sencillos como WhatsApp.
 - Minuto a minuto de la ficha: junto a cada hora (inicia y termina) va un recuadro en blanco para anotar a mano la hora real si hay desfase.
+- Proveedor externo con hora de inicio que ya está escrito a mano en el minuto (misma hora y la actividad menciona su servicio, p. ej. "Entrada de chinelos" 10:00 PM): no se agregan sus renglones automáticos "Inicia:/Termina:" (`syncMinuto`); un solo registro por momento.
 - Hora de término del minuto: la escrita en la actividad "(H:MM PM – H:MM PM)"; si no hay, se deduce (en gris).
 - Planos con zonas (Rancho Los Potrillos): vista Salón solo el salón (sin puente ni cóctel), vista Cóctel aparte;
   Áreas verdes solo si hay ceremonia en el jardín.

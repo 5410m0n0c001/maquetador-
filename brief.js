@@ -3170,6 +3170,18 @@
     var gen = horariosDelEvento(d);
     var vivos = {};
     var minuto = d.minuto || [];
+    // Proveedor cuyo inicio ya está escrito a mano (misma hora y menciona su servicio, p. ej.
+    // "Entrada de chinelos" 10:00 PM): no se duplica con "Inicia:/Termina:".
+    var cubiertos = {};
+    (d.proveedores || []).forEach(function (p) {
+      var srv = normNombre(p.servicio);
+      if (!p._id || !p.inicio || !srv) return;
+      if (minuto.some(function (x) { return !x.origen && x.hora === p.inicio && normNombre(x.actividad).indexOf(srv) >= 0; })) cubiertos[p._id] = true;
+    });
+    gen = gen.filter(function (g) {
+      var m = /^prov\|(.+)\|(inicio|fin)$/.exec(g.origen || '');
+      return !(m && cubiertos[m[1]]);
+    });
     gen.forEach(function (g) {
       vivos[g.origen] = true;
       var m = minuto.find(function (x) { return x.origen === g.origen; }) ||
