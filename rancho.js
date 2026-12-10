@@ -494,7 +494,8 @@
   // Árboles alrededor del césped y en los jardines
   [[478, 300], [472, 405], [512, 420], [490, 360], [700, 128], [760, 124], [822, 130], [668, 128],
    [885, 240], [895, 330], [884, 420], [624, 230], [628, 395], [690, 425], [800, 425], [840, 300],
-   [575, 470], [590, 530], [530, 540], [950, 260], [940, 380], [930, 470]].forEach(function (t) {
+   [575, 470], [590, 530], [530, 540], [950, 260], [940, 380], [930, 470],
+   [625, 175], [625, 202], [625, 255], [625, 282], [625, 308]].forEach(function (t) {
     elementos.push(el('rancho_tree', 'Árbol', t[0], t[1], 7, 7));
   });
   // Juegos infantiles en el jardín de habitaciones (al final para no mover los id de lo anterior)

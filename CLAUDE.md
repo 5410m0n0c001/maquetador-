@@ -108,6 +108,8 @@ respétalos; si un evento no los cumple, avisa antes de corregirlo.
 - Cascada = canal de agua horizontal entre salón y palapa, bajo el puente; puente recto con medio arco.
 - Alberca azul.
 - Jardín de habitaciones: juegos infantiles del rancho (`rancho_playground`: columpio, resbaladilla, sube y baja), no van en requisición.
+- Cóctel: SIEMPRE en el área de la alberca (salas lounge, periqueras, mariachi o saxofón del cóctel), salvo que el croquis, check list o contrato del evento diga expresamente otro lugar.
+- Ceremonia en el jardín: del lado del salón, no al centro: en la orilla hay una hilera de árboles y enseguida va la ceremonia, a la altura del salón.
 
 ## Hoja del DJ
 - Croquis del salón con la cabina marcada ("AQUÍ VA EL DJ") + minuto a minuto con sus momentos en rosa.
