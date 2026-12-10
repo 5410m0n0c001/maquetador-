@@ -794,7 +794,8 @@
       { value: 'abanico', label: 'Abanico' },
       { value: 'piramide', label: 'Pirámide' },
       { value: 'cartera', label: 'Cartera' },
-      { value: 'conito', label: 'Conito' }
+      { value: 'conito', label: 'Conito' },
+      { value: 'monito', label: 'Moñito' }
     ];
     
     var colorOptions = [
@@ -2748,7 +2749,7 @@
     var plateBaseLabels = {
       gold_ring: 'Plato Base Oro', silver_ring: 'Plato Base Plata', glass_gold: 'Plato Base Vidrio Oro', wood: 'Plato Base Madera'
     };
-    var foldLabels = { corazon: 'Corazón', corbata: 'Corbata', loto: 'Loto', vela: 'Vela', abanico: 'Abanico', piramide: 'Pirámide', cartera: 'Cartera', conito: 'Conito' };
+    var foldLabels = { corazon: 'Corazón', corbata: 'Corbata', loto: 'Loto', vela: 'Vela', abanico: 'Abanico', piramide: 'Pirámide', cartera: 'Cartera', conito: 'Conito', monito: 'Moñito' };
     var sillaLabels = { princesa: 'Sillón de Princesa' };
 
     // ── HTML ──
