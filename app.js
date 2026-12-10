@@ -2942,7 +2942,9 @@
     var EN_TARJETAS = ['tipo_evento', 'tipo_evento_otro', 'fecha_evento', 'hora_inicio', 'hora_cierre', 'invitados', 'adultos', 'ninos',
       'venue_red', 'venue_externo', 'formalidad', 'tematica', 'paletas', 'paleta', 'planner',
       // Datos internos del brief que en la ficha solo hacen ruido (el venue ya va en las tarjetas)
-      'tiene_venue', 'plano_base'];
+      'tiene_venue', 'plano_base',
+      // Ya salen en "Falta definir"
+      'pendientes_planner'];
     // Brief: solo campos con respuesta; en la versión para personal sin lo interno
     var briefHtml = '';
     var FOTOS_MENU = ['1er tiempo', '2do tiempo', 'Plato fuerte', 'Postre', 'Plato'];

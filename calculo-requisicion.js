@@ -124,7 +124,7 @@
     if (hayPrincipal && !hayBack) pendientes.push('Falta definir si habrá back detrás de la mesa principal (si sí, agrégalo al plano).');
 
     // Todo lo escrito en el brief (para detectar lo que se va a ocupar aunque no esté en el plano)
-    var textoBrief = norm(JSON.stringify(b));
+    var textoBrief = norm(JSON.stringify(Object.assign({}, b, { pendientes_planner: '' }))); // los pendientes son preguntas, no piezas
     var principalMarmol = /mesa principal[^.]{0,40}marmol/.test(textoBrief);
     var sillonPrincesa = /sillon de princesa/.test(textoBrief);
 
@@ -437,6 +437,8 @@
     if (invitados && !conLista) pendientes.push('Falta definir cuántas sillas va en cada mesa: depende de la lista de invitados.');
     // Lo que el anfitrión tiene que afinar (también lo ve en su minuto a minuto)
     (d.pendientesAnfitrion || []).forEach(function (p) { if (p) pendientes.push('Con el anfitrión: ' + p); });
+    // Lo que anota el planner en el brief (un pendiente por renglón; solo lo ve el equipo)
+    String(b.pendientes_planner || '').split('\n').forEach(function (p) { if (p.trim()) pendientes.push('Planner: ' + p.trim()); });
     // Lo que trae el anfitrión (data.aportaAnfitrion): sugerencias por aprobar, horarios faltantes de aprobados y revisión en el plano
     var aporta = d.aportaAnfitrion && typeof d.aportaAnfitrion === 'object' ? d.aportaAnfitrion : null;
     var aportaIdsActivos = {};

@@ -71,6 +71,8 @@ respétalos; si un evento no los cumple, avisa antes de corregirlo.
 - "Falta definir" (en la requisición y en la ficha) se recalcula al momento: menú, back, copas (sobre todo si hay brindis),
   bebidas y mezcladores, garrafones, hielo, fruta, limpieza, meseros, periqueras, chisperos, letras, pétalos y conos,
   kit de fiesta, fotos del montaje y pastel (quién lo provee y a qué hora llega).
+- Pendientes del planner (`brief.pendientes_planner`, en "Seguimiento del planner", uno por renglón): salen como "Planner: …" en "Falta definir" y en la revisión del evento; se borran al resolverse. Campo interno: nunca lo ven anfitriones, invitados, meseros ni DJ, y no cuenta para detectar piezas de la requisición.
+- Si la invitación digital y el PDF (check list/croquis) del evento no coinciden, manda el PDF; lo que falte corregir en la invitación se anota como pendiente del planner.
 - Servicios de la ficha: lo nuevo del plano o del minuto (chisperos, pastel…) se agrega solo sin borrar lo ya capturado.
 - Menú: si no hay menú registrado, "Falta definir" pide entrada, sopa o crema, plato fuerte y postre (de ahí salen loza y cubiertos).
 - Si hay mesa principal y el plano no tiene back, "Falta definir" pregunta si habrá back detrás de ella.

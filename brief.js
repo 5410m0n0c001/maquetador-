@@ -295,6 +295,7 @@
       { k: 'cotizacion_fecha', label: 'Cotización enviada — fecha', type: 'date' },
       { k: 'seguimiento', label: 'Avance', type: 'checks', options: ['Kit Planner entregado', 'Invitación demo enviada', 'Degustación agendada'] },
       { k: 'proxima_accion', label: 'Próxima cita / acción' },
+      { k: 'pendientes_planner', label: 'Pendientes del planner (uno por renglón; salen en "Falta definir", bórralos al resolverse)', type: 'textarea' },
       { k: 'estatus', label: 'Estatus', type: 'radio', options: ['Prospecto', 'En negociación', 'Cerrado'] }
     ] }
   ];
@@ -1908,7 +1909,8 @@
         pendientes.push(s);
       };
       (d.pendientesAnfitrion || []).forEach(function (p) { addP('Anfitrión: ' + p); });
-      ((d.vale && d.vale.pendientes) || []).forEach(addP);
+      String(b.pendientes_planner || '').split('\n').forEach(function (p) { if (p.trim()) addP('Planner: ' + p.trim()); });
+      ((d.vale && d.vale.pendientes) || []).forEach(function (p) { if (String(p).indexOf('Planner: ') !== 0) addP(p); });
       ((d.vale && d.vale.items) || []).forEach(function (vi) {
         if (vi.cant === '' || vi.cant == null) addP('Cantidad por confirmar en el vale de salida: ' + vi.nombre);
         if (vi.opciones && vi.opciones.length) addP('Elegir modelo en el vale de salida: ' + vi.nombre + ' (' + (vi.cant || '?') + ' pz)');
