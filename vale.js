@@ -781,13 +781,14 @@
     var grupos = agrupar(_inventario || []).map(function (g) {
       return '<section class="grupo"><h3>' + esc(g.categoria) + '</h3>' + cabeza + g.items.map(function (a) {
         var its = v.items.filter(function (i) { return i.id === a.id; }), it = its[0];
-        // Mismo artículo en varios renglones (p. ej. servilleta de tela roja y negra): cantidad de cada uno
-        var cantTxt = its.length > 1 ? its.map(function (i) { return i.cant + " " + i.nombre.replace(a.nombre, "").trim(); }).join(" · ") : (it ? it.cant : "");
+        // Mismo artículo en varios renglones (p. ej. servilleta de tela roja y negra): el total en Cant. y el desglose junto al nombre
+        var desglose = its.length > 1 ? its.map(function (i) { return i.cant + " " + i.nombre.replace(a.nombre, "").trim(); }).join(" · ") : "";
+        var cantTxt = desglose ? its.reduce(function (t, i) { return t + (parseInt(i.cant, 10) || 0); }, 0) || "" : (it ? it.cant : "");
         var op = !it && v.items.find(function (i) { return i.opciones && i.opciones.some(function (o) { return o.id === a.id; }); });
         // Elegir una opción o repartir las piezas: la cantidad de cada una se escribe a mano (el total va en la etiqueta)
         if (op) return '<div class="art elegir"><span class="caja"></span><span class="nom">' + esc(a.nombre) + ' <em>elegir o repartir' + (op.cant ? ' · total ' + esc(op.cant) : '') + '</em></span>' +
           '<span class="cant"></span><span class="surte">' + cajasSurte(null) + '</span></div>';
-        return '<div class="art"><span class="caja">' + (it ? '✓' : '') + '</span><span class="nom">' + esc(a.nombre) + '</span>' +
+        return '<div class="art"><span class="caja">' + (it ? '✓' : '') + '</span><span class="nom">' + esc(a.nombre) + (desglose ? ' (' + esc(desglose) + ')' : '') + '</span>' +
           '<span class="cant">' + esc(cantTxt) + '</span><span class="surte">' + cajasSurte(it ? it.surte || '' : null) + '</span></div>';
       }).join('') + '</section>';
     }).join('');

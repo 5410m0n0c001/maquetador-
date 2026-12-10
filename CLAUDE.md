@@ -93,6 +93,7 @@ respétalos; si un evento no los cumple, avisa antes de corregirlo.
 - Orden: datos → mesas y lugares → minuto a minuto → proveedores → montaje → menú + staff (en la misma hoja) → croquis →
   INVITADOS POR MESA (mesa principal primero) → requisición.
 - Impresión: cada sección completa en su hoja (si no cabe en lo que queda, pasa entera a la siguiente con su título); solo invitados por mesa y vale de salida ocupan varias hojas. Hoja 1 = encabezado + información del evento (4 columnas) + mesas y lugares. Minuto a minuto y proveedores empiezan en hoja nueva, con letra más grande para llenarla. Montaje en una hoja (con sus notas); menú y staff comparten hoja. Los sobrantes y faltantes (vale vs plano) van al inicio de la sección del vale de salida. En el vale, el título de cada categoría no se queda solo al pie de la hoja.
+- Croquis de la ficha con vistas: la vista "Salón" o "Recepción" (las mesas) siempre sale, además de Cóctel y Ceremonia/Áreas verdes; si es apaisada va a todo el ancho. Observaciones de más de 900 caracteres van a todo el ancho, después de Mesas y lugares.
 - El croquis va al PDF como IMAGEN (JPEG, `_croquisComoImagen`), no como SVG: con SVG (filtros, transparencias, hoja girada) la hoja sale en blanco en visores sencillos como WhatsApp.
 - Minuto a minuto de la ficha: junto a cada hora (inicia y termina) va un recuadro en blanco para anotar a mano la hora real si hay desfase.
 - Proveedor externo con hora de inicio que ya está escrito a mano en el minuto (misma hora y la actividad menciona su servicio, p. ej. "Entrada de chinelos" 10:00 PM): no se agregan sus renglones automáticos "Inicia:/Termina:" (`syncMinuto`); un solo registro por momento.
@@ -112,6 +113,7 @@ respétalos; si un evento no los cumple, avisa antes de corregirlo.
 - Ceremonia en el jardín: del lado del salón, no al centro: en la orilla hay una hilera de árboles y enseguida va la ceremonia, a la altura del salón.
 
 ## Hoja del DJ
+- Protocolo: ningún invitado pide canciones ni anuncios directo al DJ ni entra a su área; toda solicitud pasa por el coordinador, que la anota en el formato "Solicitudes para el DJ" (nombre, mesa, petición); el DJ anota la hora en que se realizó.
 - Croquis del salón con la cabina marcada ("AQUÍ VA EL DJ") + minuto a minuto con sus momentos en rosa.
 
 ## Perfiles

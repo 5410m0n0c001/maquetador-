@@ -2679,8 +2679,10 @@
         var it = (b.ceremonias || {})[k] || {};
         return /jardin|area(s)? verde|explanada|palapa/.test(sinAcento(it.lugar));
       });
-      vistasFicha = [vista(/salon/), vista(/coctel/)].concat(ceremoniaJardin ? [vista(/verde|jardin/)] : []).filter(Boolean);
+      vistasFicha = [vista(/salon|recepcion/), vista(/coctel/)].concat(ceremoniaJardin ? [vista(/verde|jardin|ceremonia/)] : []).filter(Boolean);
       if (!vistasFicha.length) vistasFicha = vistasPlano.slice(0, 3);
+      // Un salón apaisado (más ancho que alto) va a todo el ancho, abajo, para que se lean sus mesas
+      if (vistasFicha.length === 3 && vistasFicha[0].w > vistasFicha[0].h * 1.4) vistasFicha.push(vistasFicha.shift());
       // Caja de cada vista en la hoja (px): con 3, las dos primeras lado a lado y la tercera abajo a lo ancho
       vistasFicha = vistasFicha.map(function (v, i) {
         var ancho = vistasFicha.length === 3 && i < 2 ? 340 : 695;
@@ -2953,6 +2955,7 @@
     var fotosMontaje = todasFotos.filter(function (f) { return FOTOS_MENU.indexOf(f.etiqueta) < 0; });
     // Banquete / Menú y Montaje y Mobiliario acompañan a sus fotos (si hay), en vez de ir en la información general
     var modJuntoAFotos = {};
+    var notasLargas = ''; // observaciones extensas: a todo el ancho, para que la información siga en la hoja 1
     (schema.sections || []).forEach(function (s) {
       if (!isPlanner && s.internal) return;
       var fmt = function (f) {
@@ -2972,6 +2975,11 @@
         if (f.timed) return false; // lo que tiene hora ya sale en el minuto a minuto
         if (EN_TARJETAS.indexOf(f.k) > -1) return false; // ya está en el encabezado o en las tarjetas
         return fmt(f) !== '';
+      });
+      rows = rows.filter(function (f) {
+        if (f.k !== 'observaciones' || fmt(f).length < 900) return true;
+        notasLargas = '<div class="mod ancho"><h3>' + esc(f.label) + '</h3><div class="v">' + esc(fmt(f)) + '</div></div>';
+        return false;
       });
       if (!rows.length) return;
       var modulo = function (titulo, filas) {
@@ -3036,6 +3044,8 @@
       html += '</section>';
     }
 
+
+    if (notasLargas) html += '<section class="section sec-info">' + notasLargas + '</section>';
 
     // Sobrantes y faltantes: vale de salida contra plano (y minuto a minuto)
     var difs = window.PEGVale && window.PEGVale.diferencias ? window.PEGVale.diferencias() : [];

@@ -49,7 +49,7 @@
     if (window.Editor2D) window.Editor2D.update(st.elements);
     var S = 15;
     // Encuadre: la vista "Salón" si el plano la tiene; si no, lo que hay en el plano (sin estacionamiento ni calle) con margen
-    var v = (st.vistas || []).find(function (x) { return /sal/i.test(x.nombre); });
+    var v = (st.vistas || []).find(function (x) { return /sal|recep/i.test(x.nombre); });
     if (!v) {
       var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       st.elements.filter(function (e) { return !/^(parking|street|ramp|garden|lake|pool)$/.test(e.type) && (!e.bg2d || /^(salon|salon_carpa|stage|bathroom|kitchen)$/.test(e.type)); }).forEach(function (e) {
@@ -193,7 +193,7 @@
     var st = window.App.getLayout();
     if (window.Editor2D) window.Editor2D.update(st.elements);
     var S = 15;
-    var v = (st.vistas || []).find(function (x) { return /sal/i.test(x.nombre); }) || { x: st.terrain.w / 2, y: st.terrain.h / 2, w: st.terrain.w, h: st.terrain.h };
+    var v = (st.vistas || []).find(function (x) { return /sal|recep/i.test(x.nombre); }) || { x: st.terrain.w / 2, y: st.terrain.h / 2, w: st.terrain.w, h: st.terrain.h };
     var vbx = [(v.x - v.w / 2) * S, (v.y - v.h / 2) * S, v.w * S, v.h * S];
     var k = Math.min(695 / vbx[2], 760 / vbx[3]);
     var c = document.getElementById('svg-canvas').cloneNode(true);
