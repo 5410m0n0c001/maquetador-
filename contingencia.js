@@ -439,6 +439,7 @@
     opts = opts || {};
     var lista = ((ev.data && ev.data.minuto) || []).filter(function (r) { return r && (r.hora || r.actividad); });
     var lines = ['## Minuto a minuto', ''];
+    if (window.PEGEventos && window.PEGEventos.avisoPeticiones) lines.push('> **Peticiones durante el evento:** ' + window.PEGEventos.avisoPeticiones, '');
     if (!lista.length) {
       lines.push('Sin actividades registradas en el minuto a minuto.');
       return lines.join('\n');

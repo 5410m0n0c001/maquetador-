@@ -163,6 +163,9 @@
   }
 
   // ── Ventana del minuto a minuto con el croquis (solo lectura) ──
+  function avisoPeticionesHtml() {
+    return '<div class="dj-pendientes"><b><i class="fa-solid fa-clipboard-list"></i> Peticiones durante el evento</b><p>' + esc(PE().avisoPeticiones) + '</p></div>';
+  }
   function verMinuto() {
     var filas = minuto();
     var m = document.createElement('div');
@@ -173,6 +176,7 @@
       '<div class="dj-croquis">' + croquisSVG(860, 620) + '</div>' +
       (_rol === 'anfitrion' ? invitadosHtml() : '') +
       (_rol === 'mesero' ? montajeMeserosHtml() + menuMeserosHtml() + invitadosHtml().replace('Invitados por mesa', 'Acomodo de las mesas') : '') +
+      avisoPeticionesHtml() +
       '<p>' + esc((evento() || {}).nombre || '') + '. En rosa, los momentos en que el DJ pone o acompaña la música.</p>' +
       '<table class="dj-tabla"><thead><tr><th>Inicia</th><th>Termina</th><th>Actividad</th><th>Responsable</th></tr></thead><tbody>' +
       filas.map(function (f) {
@@ -251,6 +255,7 @@
         return '<tr class="' + (f.dj ? 'dj' : '') + '"><td class="h">' + esc(f.inicia) + '</td><td class="h">' + esc(f.termina) + '</td><td>' + esc(f.texto) +
           (f.dj ? '<span class="etq">DJ</span>' : '') + '</td><td>' + esc(f.responsable) + '</td></tr>';
       }).join('') + '</tbody></table><p class="nota">En rosa: momentos en los que el DJ pone o acompaña la música. Término en blanco: lo marca la coordinación en el momento.</p>' +
+      '<p class="nota"><b>Peticiones durante el evento:</b> ' + esc(PE().avisoPeticiones) + '</p>' +
       '<div class="ap"><b>Apuntes</b><div></div><div></div><div></div></div></section>' +
       '<script>window.onload=function(){setTimeout(function(){window.print()},400)}<\/script></body></html>';
     w.document.open(); w.document.write(html); w.document.close();

@@ -3083,7 +3083,8 @@
       html += '<tr><td class="hora">' + esc(h12(r.hora)) + '<span class="hreal"></span></td><td class="hora' + (deducida ? ' deducido' : '') + '">' + esc(h12(termina)) + '<span class="hreal"></span></td><td>' + esc(r.actividad) + '</td><td>' + esc(r.responsable) + '</td></tr>';
     });
     for (var vm = 0; vm < (minuto.length ? 4 : 10); vm++) html += '<tr class="vacia"><td></td><td></td><td></td><td></td></tr>';
-    html += '</tbody></table><p class="muted nota-chica">El recuadro junto a cada hora es para anotar a mano la hora real si hay desfase.' +
+    html += '</tbody></table>' + (PE && PE.avisoPeticiones ? '<div class="pendientes"><b>Peticiones durante el evento</b><p style="margin:4px 0 0">' + esc(PE.avisoPeticiones) + '</p></div>' : '') +
+      '<p class="muted nota-chica">El recuadro junto a cada hora es para anotar a mano la hora real si hay desfase.' +
       (hayDeducidas ? ' Las horas de término en gris se tomaron del inicio de la actividad siguiente: confírmalas.' : '') + '</p></section>';
 
     // Staff y fuerza de trabajo del capitán: sus meseros (con sus mesas) y quién está en barra.

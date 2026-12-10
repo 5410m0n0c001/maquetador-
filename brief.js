@@ -353,6 +353,8 @@
   }
   // Dirección pública del maquetador (para QR y enlaces compartidos, aunque se trabaje en una copia local)
   var PUBLIC_URL = 'https://5410m0n0c001.github.io/maquetador-/';
+  // Protocolo de peticiones: se muestra junto al minuto a minuto en todos los perfiles, la ficha y los Markdown
+  var AVISO_PETICIONES = 'Para cualquier petición (cambios en la música, dinámicas, anuncios, vocear a un invitado —por ejemplo, por el estacionamiento—, alguna corrección u otro detalle), solicita la hoja de peticiones al coordinador del evento. Por seguridad, el área del DJ es solo para personal autorizado y no se le hacen peticiones directas.';
   function publicEventUrl(id) {
     return PUBLIC_URL + '?evento=' + id;
   }
@@ -3872,6 +3874,7 @@
     suppressStartPicker: function () { return true; },
     getEvent: function () { return _event; },
     publicEventUrl: publicEventUrl,
+    avisoPeticiones: AVISO_PETICIONES,
     getSchema: function () { return { sections: SECTIONS, montajeFields: MONTAJE_FIELDS }; },
     formatValue: formatValue,
     hora12: hora12,

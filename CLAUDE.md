@@ -113,7 +113,7 @@ respétalos; si un evento no los cumple, avisa antes de corregirlo.
 - Ceremonia en el jardín: del lado del salón, no al centro: en la orilla hay una hilera de árboles y enseguida va la ceremonia, a la altura del salón.
 
 ## Hoja del DJ
-- Protocolo: ningún invitado pide canciones ni anuncios directo al DJ ni entra a su área; toda solicitud pasa por el coordinador, que la anota en el formato "Solicitudes para el DJ" (nombre, mesa, petición); el DJ anota la hora en que se realizó.
+- Protocolo: ningún invitado pide canciones ni anuncios directo al DJ ni entra a su área; toda solicitud pasa por el coordinador, que la anota en el formato "Solicitudes para el DJ" (nombre, mesa, petición); el DJ anota la hora en que se realizó. El aviso (`avisoPeticiones` en brief.js: música, dinámicas, anuncios, voceo por estacionamiento, correcciones…) sale junto al minuto a minuto en todos los perfiles, en la ficha y en los Markdown.
 - Croquis del salón con la cabina marcada ("AQUÍ VA EL DJ") + minuto a minuto con sus momentos en rosa.
 
 ## Perfiles
