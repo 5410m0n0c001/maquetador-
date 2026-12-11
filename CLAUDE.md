@@ -8,6 +8,8 @@ Estos criterios los definió la dirección de PEG. Valen para eventos pasados y 
 respétalos; si un evento no los cumple, avisa antes de corregirlo.
 
 ## Eventos y guardado
+- EL CONTRATO MANDA: horarios (montaje, inicio, cierre, bandas, shows, cabinas) y lo que pone PEG salen del contrato firmado. Antes de capturar un documento del cliente o de preguntarle algo, se revisa el contrato. Si el cliente pide otro horario, se deja el del contrato y la petición queda como pendiente del planner (el cambio va por escrito). Lo que el contrato no incluye lo pone el cliente y no va en la requisición (p. ej. loza y cubiertos si no hay alimentos).
+- Mesa principal armada con mesas de banquete juntas: campo `tablones` (cuántas mesas) e `inventario.mesa`; se cuentan dentro de las mesas contratadas.
 - Ningún evento se crea sin fecha (`pedirFechaEvento` en brief.js).
 - Un plano no se puede perder: quitar 5+ elementos (o 5+ invitados, salvo el anfitrión en "Asignar invitados", que solo confirma), cambiarlo por otra plantilla/terreno o vaciarlo
   con "Reiniciar" pide la CONTRASEÑA DE PLANNER (`pedirClavePlanner`); sin ella no se guarda y el plano regresa a como

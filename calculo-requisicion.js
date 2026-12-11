@@ -80,7 +80,7 @@
 
   // Mesas físicas que forman una mesa del plano: tablón imperial = sus tablones; campirana cuadrada (≥1.5 m por lado) = 2 rectangulares de madera
   function piezasMesa(e) {
-    if (e.type === 'table_imperial') return parseInt(e.tablones, 10) || 1;
+    if (e.type === 'table_imperial' || MESAS_PRINCIPALES.test(e.type)) return parseInt(e.tablones, 10) || 1;
     if (e.type === 'table_campirana') return parseInt(e.tablones, 10) || (Math.min(parseFloat(e.w) || 0, parseFloat(e.h) || 0) >= 1.5 ? 2 : 1);
     return 1;
   }
