@@ -69,9 +69,9 @@
     var bg = c.querySelector('#svg-background'); if (bg) { bg.setAttribute('width', st.terrain.w * S); bg.setAttribute('height', st.terrain.h * S); }
     var zg = c.querySelector('#svg-zoom-group'); if (zg) zg.removeAttribute('transform');
     Array.prototype.forEach.call(c.querySelectorAll('.elem-label'), function (l) {
-      var fs = 9 / k; l.setAttribute('font-size', fs); l.setAttribute('font-weight', '700');
+      var fs = 9 / k; l.setAttribute('font-size', fs); l.setAttribute('stroke-width', 2.5); l.setAttribute('stroke-linejoin', 'round'); l.setAttribute('font-weight', '700');
       var bd = l.nextElementSibling;
-      if (bd && bd.classList.contains('elem-badge')) { bd.setAttribute('font-size', 7 / k); bd.setAttribute('y', parseFloat(l.getAttribute('y')) + fs * 1.1); }
+      if (bd && bd.classList.contains('elem-badge')) { bd.setAttribute('font-size', 7 / k); bd.setAttribute('stroke-width', 2); bd.setAttribute('stroke-linejoin', 'round'); bd.setAttribute('y', parseFloat(l.getAttribute('y')) + fs * 1.1); }
     });
     c.removeAttribute('id');
     c.setAttribute('viewBox', (girar ? [vbx[1], -(vbx[0] + vbx[2]), vbx[3], vbx[2]] : vbx).join(' '));
@@ -206,9 +206,9 @@
     var bg = c.querySelector('#svg-background'); if (bg) { bg.setAttribute('width', st.terrain.w * S); bg.setAttribute('height', st.terrain.h * S); }
     var zg = c.querySelector('#svg-zoom-group'); if (zg) zg.removeAttribute('transform');
     Array.prototype.forEach.call(c.querySelectorAll('.elem-label'), function (l) {
-      var fs = 9 / k; l.setAttribute('font-size', fs); l.setAttribute('font-weight', '700');
+      var fs = 9 / k; l.setAttribute('font-size', fs); l.setAttribute('stroke-width', 2.5); l.setAttribute('stroke-linejoin', 'round'); l.setAttribute('font-weight', '700');
       var bd = l.nextElementSibling;
-      if (bd && bd.classList.contains('elem-badge')) { bd.setAttribute('font-size', 7 / k); bd.setAttribute('y', parseFloat(l.getAttribute('y')) + fs * 1.1); }
+      if (bd && bd.classList.contains('elem-badge')) { bd.setAttribute('font-size', 7 / k); bd.setAttribute('stroke-width', 2); bd.setAttribute('stroke-linejoin', 'round'); bd.setAttribute('y', parseFloat(l.getAttribute('y')) + fs * 1.1); }
     });
     c.setAttribute('viewBox', vbx.join(' '));
     c.setAttribute('width', '100%'); c.setAttribute('height', '100%');
