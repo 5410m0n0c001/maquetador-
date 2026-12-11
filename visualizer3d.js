@@ -1440,6 +1440,7 @@ window.Visualizer3D = (function () {
             group.userData.nivel !== elem.nivel ||
             group.userData.claveBodega !== (cat && cat.bodega ? window.BODEGA.clave3D(elem) : undefined) ||
             group.userData.techos !== currentTechosVisible ||
+            group.userData.djVolteada !== (elem.type === 'dj_booth' && window.cabinaDJVolteada(elem, _currentElements)) ||
             group.userData.mesaNum !== (elem.mesaConfig ? elem.mesaConfig.mesaNum : 0)) {
           needsRebuild = true;
           _scene.remove(group);
@@ -1462,6 +1463,7 @@ window.Visualizer3D = (function () {
           nivel: elem.nivel,
           claveBodega: cat && cat.bodega ? window.BODEGA.clave3D(elem) : undefined,
           techos: currentTechosVisible,
+          djVolteada: elem.type === 'dj_booth' && window.cabinaDJVolteada(elem, _currentElements),
           mesaNum: elem.mesaConfig ? elem.mesaConfig.mesaNum : 0
         };
 
@@ -3343,17 +3345,11 @@ window.Visualizer3D = (function () {
           new THREE.MeshBasicMaterial({ color: [0xF65C7A, 0x38bdf8, 0xa78bfa][i], transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }));
         cono.position.set(f * tx, alto - 1.35, zFondo + 0.4); cono.rotation.x = 0.45; group.add(cono);
       });
-      // El frente (LED y DJ viendo al público) mira hacia la pista de baile más cercana
+      // El frente (LED y DJ viendo al público) mira hacia la pista; la pantalla queda detrás del DJ
       var cabina = new THREE.Group();
       group.children.slice(n0Cabina).forEach(function (o) { group.remove(o); cabina.add(o); });
       group.add(cabina);
-      var pistas = (_currentElements || []).filter(function (e) { return e.type === 'dancefloor'; });
-      if (pistas.length) {
-        var pc = pistas.reduce(function (a, b) { return Math.hypot(b.x - elem.x, b.y - elem.y) < Math.hypot(a.x - elem.x, a.y - elem.y) ? b : a; });
-        var th = (elem.rotation || 0) * Math.PI / 180;
-        // Eje +z local de la cabina en el plano: (-sen θ, cos θ)
-        if ((pc.x - elem.x) * -Math.sin(th) + (pc.y - elem.y) * Math.cos(th) < 0) cabina.rotation.y = Math.PI;
-      }
+      if (window.cabinaDJVolteada(elem, _currentElements)) cabina.rotation.y = Math.PI;
 
     } else if (elem.type === 'giant_letters') {
       // Lit Giant Letters "XV" / "LOVE"

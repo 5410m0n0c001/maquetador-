@@ -647,11 +647,13 @@ window.Editor2D = (function () {
     } else if (shape === 'trapezoid') {
       // DJ booth trapezoid
       var inset = pw * 0.15;
+      // El lado ancho, con la franja rosa, es el frente: siempre hacia la pista
+      var fr = elem.type === 'dj_booth' && window.cabinaDJVolteada(elem, state.elements) ? -1 : 1;
       var pts = [
-        (px - pw / 2) + ',' + (py + ph / 2),
-        (px + pw / 2) + ',' + (py + ph / 2),
-        (px + pw / 2 - inset) + ',' + (py - ph / 2),
-        (px - pw / 2 + inset) + ',' + (py - ph / 2)
+        (px - pw / 2) + ',' + (py + fr * ph / 2),
+        (px + pw / 2) + ',' + (py + fr * ph / 2),
+        (px + pw / 2 - inset) + ',' + (py - fr * ph / 2),
+        (px - pw / 2 + inset) + ',' + (py - fr * ph / 2)
       ].join(' ');
       var trap = svgEl('polygon', {
         points: pts,
@@ -661,6 +663,10 @@ window.Editor2D = (function () {
         opacity: 0.92
       });
       g.appendChild(trap);
+      if (elem.type === 'dj_booth') g.appendChild(svgEl('line', {
+        x1: px - pw / 2, y1: py + fr * ph / 2, x2: px + pw / 2, y2: py + fr * ph / 2,
+        stroke: '#F65C7A', 'stroke-width': mToPx(0.18), 'pointer-events': 'none'
+      }));
 
     } else if (shape === 'arch') {
       // Arco floral / globos

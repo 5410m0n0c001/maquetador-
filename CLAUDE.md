@@ -116,6 +116,7 @@ respétalos; si un evento no los cumple, avisa antes de corregirlo.
 
 ## Hoja del DJ
 - Protocolo: ningún invitado pide canciones ni anuncios directo al DJ ni entra a su área; toda solicitud pasa por el coordinador, que la anota en el formato "Solicitudes para el DJ" (nombre, parentesco, mesa, petición); el DJ anota la hora en que se realizó. El aviso (`avisoPeticiones` en brief.js: música, dinámicas, anuncios, voceo por estacionamiento, correcciones…) sale junto al minuto a minuto en todos los perfiles, en la ficha y en los Markdown.
+- La cabina del DJ siempre mira a la pista (normal, LED o mármol) y, sin pista en el plano, al centro de las mesas; su pantalla va detrás del DJ y nunca entre él y la pista. La regla es una sola (`cabinaDJVolteada` en elements-db.js) para 2D y 3D; en el croquis el frente es el lado ancho con la franja rosa.
 - Croquis del salón con la cabina marcada ("AQUÍ VA EL DJ") + minuto a minuto con sus momentos en rosa.
 
 ## Perfiles

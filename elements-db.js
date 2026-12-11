@@ -1567,4 +1567,24 @@ window.getCatalogEntry = function(type) {
   return window.ELEMENTS_CATALOG.find(function(e) { return e.type === type; }) || null;
 };
 
+// La cabina del DJ siempre mira a la pista más cercana (normal, LED o mármol) y, si el plano no tiene pista,
+// al centro de las mesas de invitados; su pantalla queda detrás del DJ. true = hay que voltearla (2D y 3D).
+window.cabinaDJVolteada = function(elem, elements) {
+  var dist = function(e) { return Math.hypot(e.x - elem.x, e.y - elem.y); };
+  var pistas = (elements || []).filter(function(e) { return /^dancefloor/.test(e.type); });
+  var meta = null;
+  if (pistas.length) meta = pistas.reduce(function(a, b) { return dist(b) < dist(a) ? b : a; });
+  else {
+    var mesas = (elements || []).filter(function(e) { return /^table_/.test(e.type) && !/^table_periquera/.test(e.type) && parseInt(e.chairs, 10) > 0; });
+    if (!mesas.length) return false;
+    meta = {
+      x: mesas.reduce(function(s, e) { return s + e.x; }, 0) / mesas.length,
+      y: mesas.reduce(function(s, e) { return s + e.y; }, 0) / mesas.length
+    };
+  }
+  var th = (elem.rotation || 0) * Math.PI / 180;
+  // Frente de la cabina en el plano (eje +z local): (-sen θ, cos θ)
+  return (meta.x - elem.x) * -Math.sin(th) + (meta.y - elem.y) * Math.cos(th) < -0.01;
+};
+
 console.log('[elements-db] Loaded', window.ELEMENTS_CATALOG.length, 'element types across', Object.keys(window.ELEMENT_CATEGORIES).length, 'categories.');
