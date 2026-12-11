@@ -2744,6 +2744,8 @@
       table_umbrella: 'Mesa con Sombrilla', table_cake: 'Mesa de Pastel', table_gifts: 'Mesa de Regalos',
       table_candy: 'Mesa de Dulces', table_shots: 'Carrito de Shots', table_buffet: 'Mesa de Buffet', lounge_set: 'Sala Lounge'
     };
+    // En un evento corporativo la mesa principal no es de novios ni de XV años
+    if (((data.brief || {}).tipo_evento) === 'Corporativo') typeLabels.table_honor_bride = typeLabels.table_honor_xv = 'Mesa Imperial';
     var glassLabels = {
       standard: 'Estándar', flauta: 'Copa Flauta', vino: 'Copa Vino', romana: 'Copa Romana', martinera: 'Copa Martinera',
       cubero: 'Vaso Cubero', old_fashion: 'Vaso Old Fashion', tequilero: 'Copa Tequilera'
