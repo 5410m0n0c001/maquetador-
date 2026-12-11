@@ -15,6 +15,9 @@ window.Editor2D = (function () {
   var CHAIR_R_M = 0.18;    // chair radius in meters
   var MIN_ZOOM = 0.2;
   var MAX_ZOOM = 5;
+  var LABEL_STROKE = 'rgba(0,0,0,0.55)';
+  var LABEL_STROKE_W = 1.6;
+  var BADGE_STROKE_W = 1.2;
 
   // ─── Internal state ───────────────────────────────────────
   var _svg = null;
@@ -56,6 +59,7 @@ window.Editor2D = (function () {
   var _pendingContextId = null;
   var _ctxMenu = null;
   var _inlineEdit = null;
+  var _etiquetas = [];
 
   // ─── Namespace helper ────────────────────────────────────
   var SVG_NS = 'http://www.w3.org/2000/svg';
@@ -94,12 +98,167 @@ window.Editor2D = (function () {
   function _calcLabelFontSize(labelScale, mult, isSmall) {
     return (_labelScreenPx(labelScale) / _zoom) * (mult || 1) * _smallElemFactor(isSmall);
   }
+  // Regla CSS solo para el contenedor del editor en pantalla: los clones para
+  // croquis o impresión quedan fuera de este contenedor y conservan todas las etiquetas
+  function _inyectarEstilosEtiquetas() {
+    if (typeof document === 'undefined' || !document.head) return;
+    if (document.getElementById('editor2d-etq-style')) return;
+    var contId = (_svg && _svg.parentNode && _svg.parentNode.id) ? _svg.parentNode.id : 'container-2d';
+    var st = document.createElement('style');
+    st.id = 'editor2d-etq-style';
+    st.textContent = '#' + contId + ' .etq-oculta { display: none; }';
+    document.head.appendChild(st);
+  }
+  function _setOculta(el, ocultar) {
+    if (!el) return;
+    if (ocultar) el.classList.add('etq-oculta');
+    else el.classList.remove('etq-oculta');
+  }
+  // Prioridad de visibilidad: seleccionado > principales (mesa principal, DJ, pista, barras) > mesas numeradas > resto
+  function _prioridadEtiqueta(elem, isSelected, esMesaNum) {
+    if (isSelected) return 4;
+    var t = (elem && elem.type) || '';
+    if (/^table_honor/.test(t) || t === 'dj_booth' || /^dancefloor/.test(t) || /^bar_/.test(t)) return 3;
+    if (esMesaNum) return 2;
+    return 1;
+  }
+  // Estima ancho y alto de la etiqueta sin consultar getBBox()
+  function _medirCajaTexto(texto, fs) {
+    var len = texto ? texto.length : 0;
+    if (!len || !fs) return { w: 0, h: 0 };
+    return {
+      w: len * fs * 0.62 + fs * 0.25,
+      h: fs * 1.2
+    };
+  }
+  // Caja de la etiqueta considerando el giro (rotate) del elemento alrededor de (px, py)
+  function _cajaEtiqueta(px, py, lx, ly, w, h, rot) {
+    var rad = (rot || 0) * Math.PI / 180;
+    var cos = Math.cos(rad), sin = Math.sin(rad);
+    var dx = lx - px, dy = ly - py;
+    var cx = px + dx * cos - dy * sin;
+    var cy = py + dx * sin + dy * cos;
+    var ac = Math.abs(cos), as = Math.abs(sin);
+    var hw = (w * ac + h * as) / 2;
+    var hh = (w * as + h * ac) / 2;
+    return {
+      cx: cx, cy: cy, hx: w / 2, hy: h / 2, cos: cos, sin: sin,
+      x1: cx - hw, y1: cy - hh, x2: cx + hw, y2: cy + hh
+    };
+  }
+  // Detección de choque entre dos cajas (AABB rápido + SAT si hay giro oblicuo)
+  function _chocanCajas(a, b) {
+    if (a.x2 <= b.x1 || b.x2 <= a.x1 || a.y2 <= b.y1 || b.y2 <= a.y1) return false;
+    var aRecta = Math.abs(a.sin) < 1e-6 || Math.abs(a.cos) < 1e-6;
+    var bRecta = Math.abs(b.sin) < 1e-6 || Math.abs(b.cos) < 1e-6;
+    if (aRecta && bRecta) return true;
+    var dcx = b.cx - a.cx, dcy = b.cy - a.cy;
+    var ejes = [
+      [a.cos, a.sin], [-a.sin, a.cos],
+      [b.cos, b.sin], [-b.sin, b.cos]
+    ];
+    for (var i = 0; i < 4; i++) {
+      var ax = ejes[i][0], ay = ejes[i][1];
+      var dist = Math.abs(dcx * ax + dcy * ay);
+      var rA = a.hx * Math.abs(a.cos * ax + a.sin * ay) + a.hy * Math.abs(-a.sin * ax + a.cos * ay);
+      var rB = b.hx * Math.abs(b.cos * ax + b.sin * ay) + b.hy * Math.abs(-b.sin * ax + b.cos * ay);
+      if (dist >= rA + rB) return false;
+    }
+    return true;
+  }
+  function _cabeBadge(badgeTexto, fs, pw, ph) {
+    if (!badgeTexto || !fs || !pw || !ph) return false;
+    var bfs = fs * 0.78;
+    var med = _medirCajaTexto(badgeTexto, bfs);
+    return med.w <= pw && (fs * 1.2 + med.h / 2) <= ph / 2;
+  }
+  // Decide por prioridad y tamaño qué etiquetas quedan completas, cortas ("12") u ocultas, y si cabe su badge
+  function _resolverEtiquetas(items) {
+    var n = items ? items.length : 0;
+    var res = new Array(n);
+    if (!n) return res;
+
+    var orden = new Array(n);
+    for (var i = 0; i < n; i++) orden[i] = i;
+    orden.sort(function (ia, ib) {
+      var a = items[ia], b = items[ib];
+      if (b.prioridad !== a.prioridad) return b.prioridad - a.prioridad;
+      var aa = a.area || 0, ab = b.area || 0;
+      if (ab !== aa) return ab - aa;
+      return ia - ib;
+    });
+
+    var ocupadas = [];
+    function chocaConAlguna(caja) {
+      for (var k = 0; k < ocupadas.length; k++) {
+        if (_chocanCajas(caja, ocupadas[k])) return true;
+      }
+      return false;
+    }
+
+    for (var idx = 0; idx < n; idx++) {
+      var iOrig = orden[idx];
+      var it = items[iOrig];
+      var lx = (it.lx !== undefined) ? it.lx : it.px;
+      var ly = (it.ly !== undefined) ? it.ly : it.py;
+      var medFull = _medirCajaTexto(it.texto, it.fs);
+      var cajaFull = _cajaEtiqueta(it.px, it.py, lx, ly, medFull.w, medFull.h, it.rot);
+
+      var estado = 'oculta';
+      var cabeFullEnElem = !(it.textoCorto && it.pw > 0 && medFull.w > it.pw * 1.15);
+
+      if (cabeFullEnElem && !chocaConAlguna(cajaFull)) {
+        estado = 'completa';
+        ocupadas.push(cajaFull);
+      } else if (it.textoCorto) {
+        var medCorta = _medirCajaTexto(it.textoCorto, it.fs);
+        var cajaCorta = _cajaEtiqueta(it.px, it.py, lx, ly, medCorta.w, medCorta.h, it.rot);
+        if (!chocaConAlguna(cajaCorta)) {
+          estado = 'corta';
+          ocupadas.push(cajaCorta);
+        }
+      }
+
+      var mostrarBadge = estado !== 'oculta' && _cabeBadge(it.badgeTexto, it.fs, it.pw, it.ph);
+      res[iOrig] = { estado: estado, mostrarBadge: mostrarBadge };
+    }
+    return res;
+  }
+  function _actualizarEtiquetas() {
+    if (!_etiquetas.length) return;
+    var state = _getState ? _getState() : {};
+    var lScale = state.labelScale || 1;
+    var visibles = [];
+    var items = [];
+    for (var i = 0; i < _etiquetas.length; i++) {
+      var e = _etiquetas[i];
+      var grp = _layerGroups[e.layer];
+      if (grp && grp.style.display === 'none') continue;
+      var fs = _calcLabelFontSize(lScale, e.mult, e.isSmall);
+      var ly = e.lyBase;
+      if (e.yMode === 'arriba') ly = e.py - e.ph / 2 - fs;
+      else if (e.yMode === 'door') ly = e.py - Math.max(e.ph, mToPx(0.35)) / 2 - fs * 1.2;
+      visibles.push(e);
+      items.push({
+        px: e.px, py: e.py, lx: e.px, ly: ly,
+        pw: e.pw, ph: e.ph, rot: e.rot, fs: fs,
+        texto: e.texto, textoCorto: e.textoCorto, badgeTexto: e.badgeTexto,
+        prioridad: e.prioridad, area: e.area
+      });
+    }
+    var decisiones = _resolverEtiquetas(items);
+    for (var j = 0; j < visibles.length; j++) {
+      var etq = visibles[j];
+      var dec = decisiones[j];
+      _setOculta(etq.el, dec.estado === 'oculta');
+      if (etq.prefijo) _setOculta(etq.prefijo, dec.estado === 'corta');
+      if (etq.badge) _setOculta(etq.badge, !dec.mostrarBadge);
+    }
+  }
   function _rescaleLabels() {
     if (!_gZoom) return;
     var state = _getState ? _getState() : {};
     var lScale = state.labelScale || 1;
-    var strokeW = Math.max(0.5, 1.8 / _zoom);
-    var badgeStrokeW = Math.max(0.4, 1.4 / _zoom);
     var labels = _gZoom.querySelectorAll('.elem-label');
     for (var i = 0; i < labels.length; i++) {
       var l = labels[i];
@@ -107,7 +266,9 @@ window.Editor2D = (function () {
       var mult = parseFloat(l.getAttribute('data-mult')) || 1;
       var fs = _calcLabelFontSize(lScale, mult, isSmall);
       l.setAttribute('font-size', fs);
-      l.setAttribute('stroke-width', strokeW);
+      l.setAttribute('stroke', LABEL_STROKE);
+      l.setAttribute('stroke-width', LABEL_STROKE_W);
+      l.setAttribute('stroke-linejoin', 'round');
       var yMode = l.getAttribute('data-y-mode');
       if (yMode === 'arriba' || yMode === 'door') {
         var py = parseFloat(l.getAttribute('data-py')) || 0;
@@ -122,10 +283,13 @@ window.Editor2D = (function () {
       var bSmall = b.getAttribute('data-small') === '1';
       var bfs = _calcLabelFontSize(lScale, 1, bSmall);
       b.setAttribute('font-size', bfs * 0.78);
-      b.setAttribute('stroke-width', badgeStrokeW);
+      b.setAttribute('stroke', LABEL_STROKE);
+      b.setAttribute('stroke-width', BADGE_STROKE_W);
+      b.setAttribute('stroke-linejoin', 'round');
       var bpy = parseFloat(b.getAttribute('data-py'));
       if (!isNaN(bpy)) b.setAttribute('y', bpy + bfs * 1.2);
     }
+    _actualizarEtiquetas();
   }
 
   function snapVal(v) {
@@ -795,10 +959,11 @@ window.Editor2D = (function () {
       labelY = py - Math.max(ph, mToPx(0.35)) / 2 - labelFontSize * 1.2;
       labelYMode = 'door';
     }
+    var labelYFinal = labelY + (shape === 'arch' ? ph * 0.15 : 0);
     var labelEl = svgEl('text', {
       'class': 'elem-label',
       x: px,
-      y: labelY + (shape === 'arch' ? ph * 0.15 : 0),
+      y: labelYFinal,
       'data-py': py,
       'data-ph': ph,
       'data-y-mode': labelYMode,
@@ -813,23 +978,43 @@ window.Editor2D = (function () {
       'pointer-events': 'none',
       'paint-order': 'stroke',
       'vector-effect': 'non-scaling-stroke',
-      stroke: 'rgba(0,0,0,0.75)',
-      'stroke-width': Math.max(0.5, 1.8 / _zoom)
+      stroke: LABEL_STROKE,
+      'stroke-width': LABEL_STROKE_W,
+      'stroke-linejoin': 'round'
     });
     // Shorten long names
     var displayName = elem.name || (cat ? cat.name : elem.type);
     var isRealTable = elem.type.startsWith('table_') && elem.type !== 'table_periquera' && elem.type !== 'table_periquera_umbrella';
-    if (isRealTable && elem.mesaConfig && elem.mesaConfig.mesaNum) {
-      displayName = 'Mesa ' + elem.mesaConfig.mesaNum;
+    var esMesaNum = !!(isRealTable && elem.mesaConfig && elem.mesaConfig.mesaNum);
+    var textoCorto = '';
+    var prefijoTspan = null;
+    if (esMesaNum) {
+      textoCorto = String(elem.mesaConfig.mesaNum);
+      displayName = 'Mesa ' + textoCorto;
     }
     if (displayName.length > 18) displayName = displayName.slice(0, 16) + '…';
-    labelEl.textContent = displayName;
+    labelEl.setAttribute('data-texto', displayName);
+    if (esMesaNum && displayName === 'Mesa ' + textoCorto) {
+      // Dos tspan: en pantalla se puede ocultar solo "Mesa " y en el clon queda "Mesa 12" completo
+      prefijoTspan = svgEl('tspan', { 'class': 'elem-label-prefijo' });
+      prefijoTspan.textContent = 'Mesa ';
+      var numTspan = svgEl('tspan');
+      numTspan.textContent = textoCorto;
+      labelEl.appendChild(prefijoTspan);
+      labelEl.appendChild(numTspan);
+    } else {
+      labelEl.textContent = displayName;
+    }
     // Muros y columnas sin renombrar no llevan texto, para no saturar el plano
-    if (!(cat && cat.sinEtiqueta && elem.name === cat.name)) g.appendChild(labelEl);
+    var tieneEtiqueta = !(cat && cat.sinEtiqueta && elem.name === cat.name);
+    if (tieneEtiqueta) g.appendChild(labelEl);
 
     // Chair / capacity badge
+    var badgeEl = null;
+    var badgeTexto = '';
     if (elem.chairs && elem.chairs > 0) {
-      var badge = svgEl('text', {
+      badgeTexto = elem.chairs + 'p';
+      badgeEl = svgEl('text', {
         'class': 'elem-badge',
         x: px,
         y: py + labelFontSize * 1.2,
@@ -843,11 +1028,12 @@ window.Editor2D = (function () {
         'pointer-events': 'none',
         'paint-order': 'stroke',
         'vector-effect': 'non-scaling-stroke',
-        stroke: 'rgba(0,0,0,0.65)',
-        'stroke-width': Math.max(0.4, 1.4 / _zoom)
+        stroke: LABEL_STROKE,
+        'stroke-width': BADGE_STROKE_W,
+        'stroke-linejoin': 'round'
       });
-      badge.textContent = elem.chairs + 'p';
-      g.appendChild(badge);
+      badgeEl.textContent = badgeTexto;
+      g.appendChild(badgeEl);
     }
 
     // ── Selection ring ────────────────────────────────────
@@ -874,6 +1060,29 @@ window.Editor2D = (function () {
       g.setAttribute('pointer-events', 'none');
       group.appendChild(g);
       return;
+    }
+
+    if (tieneEtiqueta) {
+      _etiquetas.push({
+        el: labelEl,
+        prefijo: prefijoTspan,
+        badge: badgeEl,
+        layer: layer,
+        px: px,
+        py: py,
+        pw: pw,
+        ph: ph,
+        rot: rot,
+        yMode: labelYMode,
+        lyBase: labelYFinal,
+        isSmall: isSmallElem,
+        mult: 1,
+        texto: displayName,
+        textoCorto: prefijoTspan ? textoCorto : '',
+        badgeTexto: badgeTexto,
+        prioridad: _prioridadEtiqueta(elem, isSelected, esMesaNum),
+        area: pw * ph
+      });
     }
 
     // ── Events ────────────────────────────────────────────
@@ -1034,6 +1243,7 @@ window.Editor2D = (function () {
     Object.keys(_layerGroups).forEach(function (k) {
       _layerGroups[k].innerHTML = '';
     });
+    _etiquetas = [];
     var state = _getState ? _getState() : {};
     _renderVenueBackground(state.venueId);
     _renderFlows(state.flows || [], state.layers || {});
@@ -1041,6 +1251,7 @@ window.Editor2D = (function () {
     elements.forEach(function (elem) {
       _renderElement(elem);
     });
+    _actualizarEtiquetas();
   }
 
   // ─── Croquis de fondo de la plantilla de salón ────────────
@@ -1395,6 +1606,7 @@ window.Editor2D = (function () {
   function setLayerVisibility(layerName, visible) {
     if (_layerGroups[layerName]) {
       _layerGroups[layerName].style.display = visible ? '' : 'none';
+      _actualizarEtiquetas();
     }
   }
 
@@ -1459,6 +1671,7 @@ window.Editor2D = (function () {
     _terrain = state.terrain || { w: 50, h: 60 };
     _useGrid = (state.useGrid !== undefined) ? state.useGrid : true;
 
+    _inyectarEstilosEtiquetas();
     _buildSVG();
 
     // SVG events
@@ -1490,6 +1703,7 @@ window.Editor2D = (function () {
   function destroy() {
     document.removeEventListener('keydown', _onKeyDown);
     _hideContextMenu();
+    _etiquetas = [];
     if (_inlineEdit && _inlineEdit.parentNode) _inlineEdit.remove();
     if (_svg) _svg.innerHTML = '';
     console.log('[Editor2D] Destroyed.');
@@ -1511,7 +1725,9 @@ window.Editor2D = (function () {
     addFlowPath: addFlowPath,
     destroy: destroy,
     // Expose snap helper for app use
-    snapToGrid: snapVal
+    snapToGrid: snapVal,
+    _resolverEtiquetas: _resolverEtiquetas,
+    _prioridadEtiqueta: _prioridadEtiqueta
   };
 })();
 

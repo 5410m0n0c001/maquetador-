@@ -43,25 +43,23 @@
     return p ? (p.nombre || '') : '';
   }
 
-  // Croquis del salón (2D) como SVG, con la cabina del DJ marcada; ancho/alto de la caja donde se mostrará
-  function croquisSVG(anchoPx, altoPx) {
+  // Vistas del croquis para minuto a minuto (pantalla e impresión), usando la regla compartida de rancho.js
+  function vistasMinuto(st) {
+    var ev = evento(), b = (ev && ev.data && ev.data.brief) || {};
+    if (window.vistasCroquis) return window.vistasCroquis(st, b, 'minuto');
+    return [{ nombre: '', x: st.terrain.w / 2, y: st.terrain.h / 2, w: st.terrain.w, h: st.terrain.h }];
+  }
+
+  // Croquis (2D) como SVG para la vista v; la marca del DJ solo se dibuja si la cabina cae dentro de esa vista
+  function croquisSVG(anchoPx, altoPx, v, opts) {
     var st = window.App.getLayout();
-    if (window.Editor2D) window.Editor2D.update(st.elements);
+    opts = opts || {};
+    if (!opts.sinUpdate && window.Editor2D) window.Editor2D.update(st.elements);
     var S = 15;
-    // Encuadre: la vista "Salón" si el plano la tiene; si no, lo que hay en el plano (sin estacionamiento ni calle) con margen
-    var v = (st.vistas || []).find(function (x) { return /sal|recep/i.test(x.nombre); });
-    if (!v) {
-      var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-      st.elements.filter(function (e) { return !/^(parking|street|ramp|garden|lake|pool)$/.test(e.type) && (!e.bg2d || /^(salon|salon_carpa|stage|bathroom|kitchen)$/.test(e.type)); }).forEach(function (e) {
-        var rot = Math.abs(((e.rotation || 0) % 180 + 180) % 180), gir = rot > 45 && rot < 135;
-        var hw = ((gir ? e.h : e.w) || 1) / 2, hh = ((gir ? e.w : e.h) || 1) / 2;
-        x0 = Math.min(x0, e.x - hw); x1 = Math.max(x1, e.x + hw); y0 = Math.min(y0, e.y - hh); y1 = Math.max(y1, e.y + hh);
-      });
-      v = isFinite(x0) ? { x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0 + 2, h: y1 - y0 + 2 } : { x: st.terrain.w / 2, y: st.terrain.h / 2, w: st.terrain.w, h: st.terrain.h };
-    }
+    if (!v) v = vistasMinuto(st)[0];
     var vbx = [(v.x - v.w / 2) * S, (v.y - v.h / 2) * S, v.w * S, v.h * S];
     // Si el plano es más alto que ancho se gira 90° para verlo en horizontal y a todo el ancho de la pantalla
-    var girar = vbx[3] > vbx[2] * 1.05;
+    var girar = opts.girar === false ? false : (vbx[3] > vbx[2] * 1.05);
     var k = girar ? Math.min(anchoPx / vbx[3], altoPx / vbx[2]) : Math.min(anchoPx / vbx[2], altoPx / vbx[3]);
     var c = document.getElementById('svg-canvas').cloneNode(true);
     ['.active-selection', '#svg-ruler-h', '#svg-ruler-v', '#svg-terrain-border'].forEach(function (sel) { var n = c.querySelector(sel); if (n) n.remove(); });
@@ -75,22 +73,30 @@
     });
     c.removeAttribute('id');
     c.setAttribute('viewBox', (girar ? [vbx[1], -(vbx[0] + vbx[2]), vbx[3], vbx[2]] : vbx).join(' '));
-    c.setAttribute('width', '100%'); c.removeAttribute('height'); c.style.display = 'block';
+    c.setAttribute('width', '100%');
+    if (opts.altoLleno) c.setAttribute('height', '100%');
+    else { c.removeAttribute('height'); c.style.display = 'block'; }
     c.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-    var dj = st.elements.find(function (e) { return e.type === 'dj_booth'; });
-    if (dj) {
+    var etiquetaDJ = opts.etiquetaDJ || (_rol === 'dj' ? 'AQUÍ VA EL DJ' : 'DJ');
+    var vx0 = v.x - v.w / 2, vx1 = v.x + v.w / 2, vy0 = v.y - v.h / 2, vy1 = v.y + v.h / 2;
+    (st.elements || []).forEach(function (dj) {
+      if (!dj || dj.type !== 'dj_booth') return;
+      if (dj.x < vx0 || dj.x > vx1 || dj.y < vy0 || dj.y > vy1) return;
       var g = document.createElementNS('http://www.w3.org/2000/svg', 'g'), cx = dj.x * S, cy = dj.y * S, r = 2.6 * S;
       g.innerHTML = '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="rgba(246,92,122,0.18)" stroke="#F65C7A" stroke-width="' + (3 / k) + '" stroke-dasharray="' + (8 / k) + ' ' + (5 / k) + '"/>' +
-        '<rect x="' + (cx - 60 / k) + '" y="' + (cy - r - 30 / k) + '" width="' + (120 / k) + '" height="' + (22 / k) + '" rx="' + (11 / k) + '" fill="#F65C7A"/>' +
-        '<text x="' + cx + '" y="' + (cy - r - 15 / k) + '" text-anchor="middle" font-family="Arial" font-weight="700" font-size="' + (12 / k) + '" fill="#fff">' + (_rol === 'dj' ? 'AQUÍ VA EL DJ' : 'DJ') + '</text>';
+        '<g' + (girar ? ' data-derecho="1" transform="rotate(90 ' + cx + ' ' + cy + ')"' : '') + '><rect x="' + (cx - 60 / k) + '" y="' + (cy - r - 30 / k) + '" width="' + (120 / k) + '" height="' + (22 / k) + '" rx="' + (11 / k) + '" fill="#F65C7A"/>' +
+        '<text x="' + cx + '" y="' + (cy - r - 15 / k) + '" text-anchor="middle" font-family="Arial" font-weight="700" font-size="' + (12 / k) + '" fill="#fff">' + etiquetaDJ + '</text></g>';
       (c.querySelector('#svg-zoom-group') || c).appendChild(g);
-    }
+    });
     if (girar) {
       // Todo el dibujo gira -90°; cada texto se regresa +90° sobre su punto para que se lea derecho
       var zg2 = c.querySelector('#svg-zoom-group');
       if (zg2) zg2.setAttribute('transform', 'rotate(-90)');
       Array.prototype.forEach.call(c.querySelectorAll('text'), function (t) {
-        var tx = parseFloat(t.getAttribute('x')) || 0, ty = parseFloat(t.getAttribute('y')) || 0;
+        if (t.parentNode.getAttribute('data-derecho')) return; // el letrero del DJ ya gira completo
+        // "11p" gira sobre el punto de su mesa, para quedar debajo del nombre y no encima
+        var piv = t.classList.contains('elem-badge') && t.previousElementSibling && t.previousElementSibling.classList.contains('elem-label') ? t.previousElementSibling : t;
+        var tx = parseFloat(piv.getAttribute('x')) || 0, ty = parseFloat(piv.getAttribute('y')) || 0;
         t.setAttribute('transform', 'rotate(90 ' + tx + ' ' + ty + ')' + (t.getAttribute('transform') ? ' ' + t.getAttribute('transform') : ''));
       });
     }
@@ -168,12 +174,23 @@
   }
   function verMinuto() {
     var filas = minuto();
+    var st = window.App.getLayout();
+    if (window.Editor2D) window.Editor2D.update(st.elements);
+    var vistas = vistasMinuto(st);
+    var conTitulo = vistas.length > 1;
+    var croquisHtml = vistas.map(function (v, i) {
+      var svg = croquisSVG(860, 620, v, { sinUpdate: true });
+      if (!conTitulo) return '<div class="dj-croquis">' + svg + '</div>';
+      return '<div style="break-inside:avoid;page-break-inside:avoid">' +
+        '<h3 class="dj-subtitulo"' + (i === 0 ? ' style="margin-top:4px"' : '') + '>' + esc(v.nombre) + '</h3>' +
+        '<div class="dj-croquis">' + svg + '</div></div>';
+    }).join('');
     var m = document.createElement('div');
     m.className = 'venue-picker-overlay';
     m.innerHTML = '<div class="venue-picker dj-minuto">' +
       '<div class="venue-picker-head"><h2>' + (_rol === 'anfitrion' ? 'Croquis, invitados y minuto a minuto' : _rol === 'mesero' ? 'Mesas, montaje, menú y minuto a minuto' : 'Croquis y minuto a minuto') + '</h2><button class="venue-picker-close" title="Cerrar"><i class="fa-solid fa-xmark"></i></button></div>' +
       (_rol === 'anfitrion' ? pendientesAnfitrionHtml() : '') +
-      '<div class="dj-croquis">' + croquisSVG(860, 620) + '</div>' +
+      croquisHtml +
       (_rol === 'anfitrion' ? invitadosHtml() : '') +
       (_rol === 'mesero' ? montajeMeserosHtml() + menuMeserosHtml() + invitadosHtml().replace('Invitados por mesa', 'Acomodo de las mesas') : '') +
       avisoPeticionesHtml() +
@@ -188,7 +205,7 @@
     m.onclick = function (e) { if (e.target === m) cerrar(); };
   }
 
-  // ── Hoja para imprimir: croquis del salón con la cabina marcada + minuto a minuto ──
+  // ── Hoja para imprimir: croquis del salón con la cabina marcada (+ otras zonas en hoja aparte) + minuto a minuto ──
   function imprimir() {
     var ev = evento();
     if (!ev || !window.App) return;
@@ -196,32 +213,11 @@
     if (!w) { if (window.App.showToast) window.App.showToast('El navegador bloqueó la ventana: permite las ventanas emergentes.', 'error'); return; }
     var st = window.App.getLayout();
     if (window.Editor2D) window.Editor2D.update(st.elements);
-    var S = 15;
-    var v = (st.vistas || []).find(function (x) { return /sal|recep/i.test(x.nombre); }) || { x: st.terrain.w / 2, y: st.terrain.h / 2, w: st.terrain.w, h: st.terrain.h };
-    var vbx = [(v.x - v.w / 2) * S, (v.y - v.h / 2) * S, v.w * S, v.h * S];
-    var k = Math.min(695 / vbx[2], 760 / vbx[3]);
-    var c = document.getElementById('svg-canvas').cloneNode(true);
-    ['.active-selection', '#svg-ruler-h', '#svg-ruler-v', '#svg-terrain-border'].forEach(function (sel) { var n = c.querySelector(sel); if (n) n.remove(); });
-    Array.prototype.forEach.call(c.querySelectorAll('.resize-handle'), function (h) { h.remove(); });
-    var bg = c.querySelector('#svg-background'); if (bg) { bg.setAttribute('width', st.terrain.w * S); bg.setAttribute('height', st.terrain.h * S); }
-    var zg = c.querySelector('#svg-zoom-group'); if (zg) zg.removeAttribute('transform');
-    Array.prototype.forEach.call(c.querySelectorAll('.elem-label'), function (l) {
-      var fs = 9 / k; l.setAttribute('font-size', fs); l.setAttribute('stroke-width', 2.5); l.setAttribute('stroke-linejoin', 'round'); l.setAttribute('font-weight', '700');
-      var bd = l.nextElementSibling;
-      if (bd && bd.classList.contains('elem-badge')) { bd.setAttribute('font-size', 7 / k); bd.setAttribute('stroke-width', 2); bd.setAttribute('stroke-linejoin', 'round'); bd.setAttribute('y', parseFloat(l.getAttribute('y')) + fs * 1.1); }
-    });
-    c.setAttribute('viewBox', vbx.join(' '));
-    c.setAttribute('width', '100%'); c.setAttribute('height', '100%');
-    c.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    var vistas = vistasMinuto(st);
+    var vPrincipal = vistas[0];
+    var extras = vistas.slice(1);
+    var svg = croquisSVG(695, extras.length ? 730 : 760, vPrincipal, { sinUpdate: true, girar: false, etiquetaDJ: 'AQUÍ VA EL DJ', altoLleno: true });
     var dj = st.elements.find(function (e) { return e.type === 'dj_booth'; });
-    if (dj) {
-      var g = document.createElementNS('http://www.w3.org/2000/svg', 'g'), cx = dj.x * S, cy = dj.y * S, r = 2.6 * S;
-      g.innerHTML = '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="rgba(246,92,122,0.18)" stroke="#F65C7A" stroke-width="' + (3 / k) + '" stroke-dasharray="' + (8 / k) + ' ' + (5 / k) + '"/>' +
-        '<rect x="' + (cx - 60 / k) + '" y="' + (cy - r - 30 / k) + '" width="' + (120 / k) + '" height="' + (22 / k) + '" rx="' + (11 / k) + '" fill="#F65C7A"/>' +
-        '<text x="' + cx + '" y="' + (cy - r - 15 / k) + '" text-anchor="middle" font-family="Arial" font-weight="700" font-size="' + (12 / k) + '" fill="#fff">AQUÍ VA EL DJ</text>';
-      (c.querySelector('#svg-zoom-group') || c).appendChild(g);
-    }
-    var svg = new XMLSerializer().serializeToString(c);
     var b = ev.data.brief || {};
     var fecha = b.fecha_evento ? new Date(b.fecha_evento + 'T12:00:00').toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '';
     var tpl = (window.VENUE_TEMPLATES || []).find(function (t) { return t.id === st.venueId; });
@@ -232,12 +228,20 @@
         (b.hora_inicio ? ' · ' + h12(b.hora_inicio) + ' a ' + h12(b.hora_cierre) : '') + (quien ? ' · DJ: ' + esc(quien) : '') + '</div></div><div class="marca">PRIMAVERA<br>EVENTS GROUP</div></div>';
     };
     var pista = st.elements.find(function (e) { return /^dancefloor/.test(e.type); });
+    // Croquis adicionales (p. ej. Cóctel y Áreas verdes en Rancho Los Potrillos) en hoja aparte, sin partir ningún croquis
+    var hojaExtras = extras.length ? ('<section class="hoja">' + cab('DJ · Otras áreas') + extras.map(function (v) {
+      return '<div class="zona-bloque"><h2 class="zona-tit">' + esc(v.nombre) + '</h2><div class="plano plano-extra">' +
+        croquisSVG(695, 400, v, { sinUpdate: true, girar: true, etiquetaDJ: 'AQUÍ VA EL DJ', altoLleno: true }) + '</div></div>';
+    }).join('') + '</section>') : '';
     var html = '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>DJ · ' + esc(ev.nombre) + '</title><style>' +
       '@page{size:letter portrait;margin:12mm}body{margin:0;font-family:Poppins,Arial,sans-serif;color:#1F1F1F}' +
-      '.hoja{page-break-after:always}.hoja:last-child{page-break-after:auto}' +
+      '.hoja{page-break-after:always;break-after:page}.hoja:last-child{page-break-after:auto;break-after:auto}' +
       '.cab{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #F65C7A;padding-bottom:6px;margin-bottom:10px}' +
       '.cab h1{font-family:Georgia,serif;font-size:22px;margin:0}.sub{font-size:12px;color:#555;margin-top:2px}.marca{font-size:11px;color:#C9A96E;font-weight:700;text-align:right}' +
-      '.plano{width:100%;height:760px;border:1px solid #ddd;border-radius:6px;overflow:hidden}' +
+      '.zona-tit{font-family:Georgia,serif;font-size:15px;color:#F65C7A;margin:0 0 4px}' +
+      '.zona-bloque{break-inside:avoid;page-break-inside:avoid;margin-bottom:10px}.zona-bloque:last-child{margin-bottom:0}' +
+      '.plano{width:100%;height:760px;border:1px solid #ddd;border-radius:6px;overflow:hidden;break-inside:avoid;page-break-inside:avoid}' +
+      '.plano-con-tit{height:730px}.plano-extra{height:105mm}' +
       '.datos{display:flex;gap:10px;margin-top:10px;font-size:12px}.datos div{flex:1;border:1px solid #eee;border-left:4px solid #F65C7A;border-radius:6px;padding:6px 10px}' +
       '.datos b{display:block;color:#F65C7A;font-size:11px;text-transform:uppercase}' +
       'table{width:100%;border-collapse:collapse;font-size:12.5px}th{background:#1F1F1F;color:#fff;text-align:left;padding:7px 8px;font-size:11.5px}' +
@@ -246,10 +250,13 @@
       '.etq{display:inline-block;font-size:10px;font-weight:700;color:#fff;background:#F65C7A;border-radius:10px;padding:1px 7px;margin-left:6px}' +
       '.nota{font-size:11px;color:#666;margin-top:8px}.ap div{border-bottom:1px solid #ccc;height:22px}' +
       '</style></head><body>' +
-      '<section class="hoja">' + cab('DJ · Dónde se coloca') + '<div class="plano">' + svg + '</div><div class="datos">' +
+      '<section class="hoja">' + cab('DJ · Dónde se coloca') +
+      (extras.length && vPrincipal.nombre ? '<h2 class="zona-tit">' + esc(vPrincipal.nombre) + '</h2>' : '') +
+      '<div class="plano' + (extras.length ? ' plano-con-tit' : '') + '">' + svg + '</div><div class="datos">' +
       '<div><b>Cabina del DJ</b>' + (dj ? dj.w + ' × ' + dj.h + ' m' : 'Ver croquis') + (quien ? ' · ' + esc(quien) : '') + '</div>' +
       '<div><b>Pista de baile</b>' + (pista ? pista.w + ' × ' + pista.h + ' m' : '') + '</div>' +
       '<div><b>Mesa principal</b>Del otro lado de la pista</div></div></section>' +
+      hojaExtras +
       '<section class="hoja">' + cab('Minuto a minuto') + '<table><thead><tr><th>Inicia</th><th>Termina</th><th>Actividad</th><th>Responsable</th></tr></thead><tbody>' +
       minuto().map(function (f) {
         return '<tr class="' + (f.dj ? 'dj' : '') + '"><td class="h">' + esc(f.inicia) + '</td><td class="h">' + esc(f.termina) + '</td><td>' + esc(f.texto) +

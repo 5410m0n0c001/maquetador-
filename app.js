@@ -2668,21 +2668,10 @@
     var horizontal = vb[2] >= vb[3];
     var planSvg = copiaPlano(vb, horizontal ? 877 : 695, horizontal ? 688 : 877);
 
-    // Planos muy grandes con zonas definidas (p. ej. Rancho Los Potrillos): en lugar del terreno completo,
-    // sus zonas en una sola hoja: Salón y Cóctel; si una ceremonia se celebra en el jardín, también Áreas verdes.
-    var vistasFicha = [];
-    var vistasPlano = AppState.vistas || [];
-    if (vistasPlano.length) {
-      var sinAcento = function (t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
-      var vista = function (re) { return vistasPlano.find(function (v) { return re.test(sinAcento(v.nombre)); }); };
-      var ceremoniaJardin = Object.keys(b.ceremonias || {}).some(function (k) {
-        var it = (b.ceremonias || {})[k] || {};
-        return /jardin|area(s)? verde|explanada|palapa/.test(sinAcento(it.lugar));
-      });
-      vistasFicha = [vista(/salon|recepcion/), vista(/coctel/)].concat(ceremoniaJardin ? [vista(/verde|jardin|ceremonia/)] : []).filter(Boolean);
-      if (!vistasFicha.length) vistasFicha = vistasPlano.slice(0, 3);
-      // Un salón apaisado (más ancho que alto) va a todo el ancho, abajo, para que se lean sus mesas
-      if (vistasFicha.length === 3 && vistasFicha[0].w > vistasFicha[0].h * 1.4) vistasFicha.push(vistasFicha.shift());
+    // Planos con zonas definidas: usa la regla compartida (vistasCroquis en rancho.js).
+    // En Rancho Los Potrillos siempre salen Salón, Cóctel y Áreas verdes en la misma hoja (.vistas-3).
+    var vistasFicha = window.vistasCroquis ? window.vistasCroquis(AppState, b, 'ficha') : [];
+    if (vistasFicha.length) {
       // Caja de cada vista en la hoja (px): con 3, las dos primeras lado a lado y la tercera abajo a lo ancho
       vistasFicha = vistasFicha.map(function (v, i) {
         var ancho = vistasFicha.length === 3 && i < 2 ? 340 : 695;
@@ -2690,7 +2679,7 @@
         var vbv = [(v.x - v.w / 2) * 15, (v.y - v.h / 2) * 15, v.w * 15, v.h * 15];
         return { nombre: v.nombre, svg: copiaPlano(vbv, ancho, alto) };
       });
-      if (vistasFicha.length) horizontal = false;
+      horizontal = false;
     }
     if (AppState.selectedId && window.Editor2D) window.Editor2D.select(AppState.selectedId);
 
@@ -2791,7 +2780,7 @@
       '.plan { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }' +
       '.plano-h .plan { aspect-ratio: 232 / 182; } .plano-v .plan { aspect-ratio: 192 / 232; }' +
       '.vistas-plano { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }' +
-      '.vista-plano { grid-column: 1 / -1; } .vistas-3 .vista-plano:nth-child(-n+2) { grid-column: auto; }' +
+      '.vista-plano { grid-column: 1 / -1; break-inside: avoid; page-break-inside: avoid; } .vistas-3 .vista-plano:nth-child(-n+2) { grid-column: auto; }' +
       '.vista-plano h3 { font-size: 12px; color: var(--pink); margin: 0 0 3px; }' +
       '.vistas-plano .plan, .plano-v .vistas-plano .plan { aspect-ratio: 695 / 420; } .vistas-3 .vista-plano:nth-child(-n+2) .plan { aspect-ratio: 340 / 400; }' +
       '.equipo { color: var(--ink) !important; } .equipo b { color: var(--gold); font-weight: 600; }' +

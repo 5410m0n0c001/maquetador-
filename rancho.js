@@ -501,6 +501,16 @@
   // Juegos infantiles en el jardín de habitaciones (al final para no mover los id de lo anterior)
   elementos.push(el('rancho_playground', 'Juegos infantiles', 555, 502, 10, 9));
 
+  // Vistas de respaldo para encuadrar cada zona del rancho (en metros)
+  var VISTAS_RANCHO = [
+    // Solo el salón (28 × 34 m) con un margen chico: abajo termina antes del puente (y 60.6) para no mostrar puente ni cóctel
+    { nombre: 'Salón', x: 27, y: 42.6, w: 31, h: 36 },
+    // Puente, alberca, palapa y jardín de la alberca completos (y 60 a 106), sin salón ni estacionamiento
+    { nombre: 'Cóctel', x: 22.5, y: 83, w: 42, h: 46 },
+    // Césped central completo con su contorno (y 18 a 104), sin estacionamiento ni calle
+    { nombre: 'Áreas verdes', x: 84, y: 61, w: 86, h: 86 }
+  ];
+
   window.VENUE_TEMPLATES = window.VENUE_TEMPLATES || [];
   window.VENUE_TEMPLATES.push({
     id: 'rancho_los_potrillos',
@@ -509,12 +519,116 @@
     layout: {
       terrain: { w: 153, h: 147 }, elements: elementos, flows: [], layers: {}, venueId: 'rancho_los_potrillos',
       // Vistas para encuadrar cada zona del rancho (en metros)
-      vistas: [
-        // Solo el salón (28 × 34 m) con un margen chico: abajo termina antes del puente (y 60.6) para no mostrar puente ni cóctel
-        { nombre: 'Salón', x: 27, y: 42.6, w: 31, h: 36 },
-        { nombre: 'Cóctel', x: 23, y: 76, w: 40, h: 40 },
-        { nombre: 'Áreas verdes', x: 84, y: 61, w: 86, h: 86 }
-      ]
+      vistas: VISTAS_RANCHO.map(function (v) { return Object.assign({}, v); })
     }
   });
+
+  // ── Vistas del croquis compartidas (minuto a minuto en dj.js y ficha técnica en app.js) ──
+  function sinAcento(t) {
+    return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+  function bboxElem(e) {
+    var rot = Math.abs(((e.rotation || 0) % 180 + 180) % 180), gir = rot > 45 && rot < 135;
+    var hw = ((gir ? e.h : e.w) || 1) / 2, hh = ((gir ? e.w : e.h) || 1) / 2;
+    return { x0: e.x - hw, x1: e.x + hw, y0: e.y - hh, y1: e.y + hh };
+  }
+  // Reconoce Rancho Los Potrillos con los mismos criterios del plano/brief (sin campos nuevos)
+  function esRancho(st, brief) {
+    if (!st) return false;
+    if (st.venueId === 'rancho_los_potrillos') return true;
+    if (st.venueId) return false;
+    if ((st.elements || []).some(function (e) {
+      return e && (/^rancho_/.test(e.type || '') || /^potrillos_/.test(e.id || ''));
+    })) return true;
+    var b = brief || {};
+    return /potrillos/i.test((b.venue_red || '') + ' ' + (b.venue_externo || '') + ' ' + (b.plano_base || ''));
+  }
+  // Encuadre automático a lo que hay en el plano (otros salones sin vista Salón)
+  function encuadrePlano(st) {
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    (st.elements || []).filter(function (e) {
+      return e && !/^(parking|street|ramp|garden|lake|pool)$/.test(e.type) &&
+        (!e.bg2d || /^(salon|salon_carpa|stage|bathroom|kitchen)$/.test(e.type));
+    }).forEach(function (e) {
+      var bb = bboxElem(e);
+      x0 = Math.min(x0, bb.x0); x1 = Math.max(x1, bb.x1);
+      y0 = Math.min(y0, bb.y0); y1 = Math.max(y1, bb.y1);
+    });
+    if (isFinite(x0)) return { nombre: '', x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0 + 2, h: y1 - y0 + 2 };
+    var tw = (st.terrain && st.terrain.w) || 50, th = (st.terrain && st.terrain.h) || 40;
+    return { nombre: '', x: tw / 2, y: th / 2, w: tw, h: th };
+  }
+  // Asegura que Cóctel y Áreas verdes abarquen completos los elementos de su zona, sin cortarlos ni incluir estacionamiento ni calle
+  var IGNORAR_ZONA = /^(parking|street|ramp|gate_large|rancho_path|rancho_roundabout|rancho_salon|rancho_room|rancho_stables|rancho_arena|rancho_playground|rancho_tree)$/;
+  function ajustarZonaRancho(v, st, zona) {
+    var x0 = v.x - v.w / 2, x1 = v.x + v.w / 2;
+    var y0 = v.y - v.h / 2, y1 = v.y + v.h / 2;
+    var elems = st.elements || [];
+    var salon = elems.find(function (e) { return e && e.type === 'rancho_salon'; });
+    var salonBox = salon ? bboxElem(salon) : null;
+    if (zona === 'coctel' && salonBox && v.y > salonBox.y1 && y0 < salonBox.y1) y0 = salonBox.y1;
+    // Solo lo que tiene su centro dentro de la vista, completo y con margen (así Cóctel y Áreas verdes no se enciman)
+    var bx0 = x0, by0 = y0, bx1 = x1, by1 = y1;
+    elems.forEach(function (e) {
+      if (!e || IGNORAR_ZONA.test(e.type || '') || (e.type === 'garden' && zona !== 'coctel')) return;
+      if (e.x < bx0 || e.x > bx1 || e.y < by0 || e.y > by1) return;
+      if (salonBox && e.x >= salonBox.x0 && e.x <= salonBox.x1 && e.y >= salonBox.y0 && e.y <= salonBox.y1) return;
+      var bb = bboxElem(e), m = e.type === 'garden' ? 0.5 : 1.5;
+      x0 = Math.min(x0, bb.x0 - m); x1 = Math.max(x1, bb.x1 + m);
+      y0 = Math.min(y0, bb.y0 - m); y1 = Math.max(y1, bb.y1 + m);
+    });
+    // Nunca incluir estacionamiento ni calle
+    elems.forEach(function (e) {
+      if (!e || !/^(parking|street)$/.test(e.type || '')) return;
+      var bb = bboxElem(e);
+      if (bb.x1 <= x0 || bb.x0 >= x1) return;
+      var cy = (y0 + y1) / 2;
+      if (e.y > cy && y1 > bb.y0 - 0.5) y1 = Math.max(y0 + 5, bb.y0 - 0.5);
+      else if (e.y < cy && y0 < bb.y1 + 0.5) y0 = Math.min(y1 - 5, bb.y1 + 0.5);
+    });
+    var tw = (st.terrain && st.terrain.w) || 153, th = (st.terrain && st.terrain.h) || 147;
+    x0 = Math.max(0, x0); y0 = Math.max(0, y0);
+    x1 = Math.min(tw, x1); y1 = Math.min(th, y1);
+    return {
+      nombre: v.nombre,
+      x: Math.round(((x0 + x1) / 2) * 10) / 10,
+      y: Math.round(((y0 + y1) / 2) * 10) / 10,
+      w: Math.round((x1 - x0) * 10) / 10,
+      h: Math.round((y1 - y0) * 10) / 10
+    };
+  }
+  var ZONAS_RANCHO = [
+    { nombre: 'Salón', clave: 'salon', re: /salon|recepcion/ },
+    { nombre: 'Cóctel', clave: 'coctel', re: /coctel/ },
+    { nombre: 'Áreas verdes', clave: 'verdes', re: /verde|jardin|ceremonia/ }
+  ];
+  window.vistasCroquis = function (st, brief, modo) {
+    st = st || {};
+    var b = brief || {};
+    var vistasPlano = Array.isArray(st.vistas) ? st.vistas : [];
+    var buscar = function (re) { return vistasPlano.find(function (v) { return v && re.test(sinAcento(v.nombre)); }); };
+    if (esRancho(st, b)) {
+      return ZONAS_RANCHO.map(function (z, i) {
+        var base = buscar(z.re) || VISTAS_RANCHO[i];
+        var copia = { nombre: z.nombre, x: base.x, y: base.y, w: base.w, h: base.h };
+        return z.clave === 'salon' ? copia : ajustarZonaRancho(copia, st, z.clave);
+      });
+    }
+    if (modo === 'ficha') {
+      if (!vistasPlano.length) return [];
+      var ceremoniaJardin = Object.keys(b.ceremonias || {}).some(function (k) {
+        var it = (b.ceremonias || {})[k] || {};
+        return /jardin|area(s)? verde|explanada|palapa/.test(sinAcento(it.lugar));
+      });
+      var res = [buscar(/salon|recepcion/), buscar(/coctel/)]
+        .concat(ceremoniaJardin ? [buscar(/verde|jardin|ceremonia/)] : []).filter(Boolean);
+      if (!res.length) res = vistasPlano.slice(0, 3);
+      // Un salón apaisado (más ancho que alto) va a todo el ancho, abajo, para que se lean sus mesas
+      if (res.length === 3 && res[0].w > res[0].h * 1.4) res.push(res.shift());
+      return res;
+    }
+    // Minuto a minuto de otros salones: una vista (Salón/Recepción si existe; si no, encuadre a lo que hay en el plano)
+    var v = buscar(/sal|recep/);
+    return [v ? { nombre: v.nombre || '', x: v.x, y: v.y, w: v.w, h: v.h } : encuadrePlano(st)];
+  };
 })();

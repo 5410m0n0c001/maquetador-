@@ -100,8 +100,7 @@ respétalos; si un evento no los cumple, avisa antes de corregirlo.
 - Minuto a minuto de la ficha: junto a cada hora (inicia y termina) va un recuadro en blanco para anotar a mano la hora real si hay desfase.
 - Proveedor externo con hora de inicio que ya está escrito a mano en el minuto (misma hora y la actividad menciona su servicio, p. ej. "Entrada de chinelos" 10:00 PM): no se agregan sus renglones automáticos "Inicia:/Termina:" (`syncMinuto`); un solo registro por momento.
 - Hora de término del minuto: la escrita en la actividad "(H:MM PM – H:MM PM)"; si no hay, se deduce (en gris).
-- Planos con zonas (Rancho Los Potrillos): vista Salón solo el salón (sin puente ni cóctel), vista Cóctel aparte;
-  Áreas verdes solo si hay ceremonia en el jardín.
+- Planos con zonas (Rancho Los Potrillos): en la ficha técnica (los 3 en la misma hoja con `.vistas-3`) y en el minuto a minuto de todos los perfiles (pantalla e impresión) salen siempre 3 croquis en orden y con título: "Salón" (solo el salón, sin puente ni cóctel), "Cóctel" y "Áreas verdes" (abarcando los elementos de cada zona, sin estacionamiento ni calle; las demás vistas como "Alberca" no se agregan). Regla única compartida (`vistasCroquis` en rancho.js).
 
 ## Rancho Los Potrillos (rancho.js)
 - Salón abierto con arcos; palapa de concreto ABIERTA con arcos en los 4 lados, con 2 mesas metálicas
@@ -116,8 +115,10 @@ respétalos; si un evento no los cumple, avisa antes de corregirlo.
 
 ## Hoja del DJ
 - Protocolo: ningún invitado pide canciones ni anuncios directo al DJ ni entra a su área; toda solicitud pasa por el coordinador, que la anota en el formato "Solicitudes para el DJ" (nombre, parentesco, mesa, petición); el DJ anota la hora en que se realizó. El aviso (`avisoPeticiones` en brief.js: música, dinámicas, anuncios, voceo por estacionamiento, correcciones…) sale junto al minuto a minuto en todos los perfiles, en la ficha y en los Markdown.
+- Alfred (AR Producciones de Lux) no es solo el DJ: cuando el contrato incluye show, él provee también show man, «La Máscara», cabezones, botargas e inflables, además de audio, iluminación, templete y pantallas. En proveedores va un renglón por servicio a su nombre.
+- Etiquetas del plano 2D: borde de grosor fijo en pantalla y, si se enciman al alejar, se ocultan las de menor prioridad (`_resolverEtiquetas` en editor2d.js); en los croquis impresos nunca se ocultan.
 - La cabina del DJ siempre mira a la pista (normal, LED o mármol) y, sin pista en el plano, al centro de las mesas; su pantalla va detrás del DJ y nunca entre él y la pista. La regla es una sola (`cabinaDJVolteada` en elements-db.js) para 2D y 3D; en el croquis el frente es el lado ancho con la franja rosa.
-- Croquis del salón con la cabina marcada ("AQUÍ VA EL DJ") + minuto a minuto con sus momentos en rosa.
+- Croquis del salón con la cabina marcada ("AQUÍ VA EL DJ", solo en la vista que contiene la cabina) + croquis adicionales en hoja aparte (en Rancho Los Potrillos: Cóctel y Áreas verdes) + minuto a minuto con sus momentos en rosa.
 
 ## Perfiles
 - Admin: Alex (`PrimaveraMC`, privilegios más altos, acceso total a todos los perfiles y autorizaciones). Planner: Jessy y Richard (`PrimaveraVIP`, todo). Capitán: al entrar ve primero únicamente la lista de sus eventos asignados (Staff como Capitán o Coordinador, incluyendo variantes sin acento y nombre completo o primer nombre, p. ej. "Cristian Góngora" ↔ "Cristian" e "Isis" ↔ "Isis Uribe"); una vez que elige un evento, se le pregunta qué desea editar (Staff y mesas, Invitados por mesa, Brief, Plano, Coordinación o Requisición; sin información sensible ni creación/borrado masivo). Cada sesión muestra su foto de perfil (`assets/perfil-*.jpg`).
@@ -136,7 +137,7 @@ respétalos; si un evento no los cumple, avisa antes de corregirlo.
 - Asignación especial del planner para el capitán (`data.asignacionEspecial`): el planner la escribe en Staff; el capitán la lee en Staff, en la hoja de staff impresa y en la sección Staff de la ficha.
 - Staff — asignación de mesas a meseros: cada mesero puede atender varias mesas (máximo 6) y hasta 2 meseros pueden compartir las mismas mesas (modalidad partners); el resumen de mesas muestra ambos nombres.
 - Perfil MESEROS (`accesos` rol "mesero"): solo ver, como invitados/DJ (Plano en 3D y Minuto a minuto), pero su minuto a minuto muestra croquis, MONTAJE (con la asignación especial del planner y fotos), MENÚ (tiempos, horas, notas y fotos), acomodo de las mesas y el minuto a minuto; sin los pendientes del anfitrión.
-- Croquis del minuto a minuto (anfitrión, invitados, meseros, DJ): a todo el ancho, encuadrado a lo que hay en el plano (vista Salón si existe; sin estacionamiento, calle, jardines ni alberca en el encuadre) y GIRADO 90° si queda más alto que ancho, con los textos derechos.
+- Croquis del minuto a minuto (anfitrión, invitados, meseros, DJ): a todo el ancho, encuadrado a lo que hay en el plano (sin estacionamiento ni calle) y GIRADO 90° si queda más alto que ancho, con los textos derechos. En Rancho Los Potrillos salen siempre 3 croquis con su título ("Salón", "Cóctel" y "Áreas verdes", con la marca del DJ solo en el que contiene la cabina); en otros salones sale una vista (Salón/Recepción si existe, o encuadre a lo que hay en el plano).
 - Contraseñas automáticas (`asegurarAccesos` en brief.js, al abrir el evento como planner; solo agrega las que faltan, nunca cambia las existentes):
   invitados (rol `"cliente"`) = XV + iniciales de la festejada (boda: iniciales de los novios), p. ej. `XVM`, `XVCV`;
   anfitriones (rol `"anfitrion"`) = base de invitados + `AN` (`XVMAN`, `XVCVAN`);
