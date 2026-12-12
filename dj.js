@@ -168,6 +168,23 @@
     }).join('') + '</div><h3 class="dj-subtitulo">Minuto a minuto</h3>';
   }
 
+  // Invitados: índice A–Z (nombre → mesa) con buscador, para que cada invitado encuentre su mesa
+  function indiceInvitadosHtml() {
+    var lista = [];
+    window.App.getLayout().elements.forEach(function (e) {
+      if (!e.mesaConfig || !(e.mesaConfig.invitados || []).length) return;
+      var mesa = /^table_honor/.test(e.type) ? 'Mesa principal' : 'Mesa ' + e.mesaConfig.mesaNum;
+      e.mesaConfig.invitados.forEach(function (g) { if (g && g.nombre) lista.push({ n: String(g.nombre), m: mesa }); });
+    });
+    if (!lista.length) return '';
+    lista.sort(function (x, y) { return x.n.localeCompare(y.n, 'es', { sensitivity: 'base' }); });
+    return '<h3 class="dj-subtitulo">Busca tu mesa</h3>' +
+      '<input type="search" class="dj-buscar-mesa" placeholder="Escribe tu nombre o apellido" style="width:100%;padding:10px 12px;font-size:16px;border:1px solid #ccc;border-radius:8px;margin:4px 0 8px;color:#222;background:#fff">' +
+      '<div class="dj-indice" style="columns:2 240px;column-gap:24px;font-size:14px">' + lista.map(function (x) {
+        return '<div style="break-inside:avoid;padding:3px 0;border-bottom:1px solid #eee"><b>' + esc(x.n) + '</b> · ' + esc(x.m) + '</div>';
+      }).join('') + '</div><h3 class="dj-subtitulo">Minuto a minuto</h3>';
+  }
+
   // ── Ventana del minuto a minuto con el croquis (solo lectura) ──
   function avisoPeticionesHtml() {
     return '<div class="dj-pendientes"><b><i class="fa-solid fa-clipboard-list"></i> Peticiones durante el evento</b><p>' + esc(PE().avisoPeticiones) + '</p></div>';
@@ -188,10 +205,11 @@
     var m = document.createElement('div');
     m.className = 'venue-picker-overlay';
     m.innerHTML = '<div class="venue-picker dj-minuto">' +
-      '<div class="venue-picker-head"><h2>' + (_rol === 'anfitrion' ? 'Croquis, invitados y minuto a minuto' : _rol === 'mesero' ? 'Mesas, montaje, menú y minuto a minuto' : 'Croquis y minuto a minuto') + '</h2><button class="venue-picker-close" title="Cerrar"><i class="fa-solid fa-xmark"></i></button></div>' +
+      '<div class="venue-picker-head"><h2>' + (_rol === 'anfitrion' ? 'Croquis, invitados y minuto a minuto' : _rol === 'cliente' ? 'Encuentra tu mesa y el programa' : _rol === 'mesero' ? 'Mesas, montaje, menú y minuto a minuto' : 'Croquis y minuto a minuto') + '</h2><button class="venue-picker-close" title="Cerrar"><i class="fa-solid fa-xmark"></i></button></div>' +
       (_rol === 'anfitrion' ? pendientesAnfitrionHtml() : '') +
       croquisHtml +
       (_rol === 'anfitrion' ? invitadosHtml() : '') +
+      (_rol === 'cliente' ? indiceInvitadosHtml().replace('<h3 class="dj-subtitulo">Minuto a minuto</h3>', '') + invitadosHtml() : '') +
       (_rol === 'mesero' ? montajeMeserosHtml() + menuMeserosHtml() + invitadosHtml().replace('Invitados por mesa', 'Acomodo de las mesas') : '') +
       avisoPeticionesHtml() +
       '<p>' + esc((evento() || {}).nombre || '') + '. En rosa, los momentos en que el DJ pone o acompaña la música.</p>' +
@@ -203,6 +221,13 @@
     var cerrar = function () { m.remove(); };
     m.querySelector('.venue-picker-close').onclick = cerrar;
     m.onclick = function (e) { if (e.target === m) cerrar(); };
+    var buscar = m.querySelector('.dj-buscar-mesa');
+    if (buscar) buscar.oninput = function () {
+      var q = buscar.value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+      m.querySelectorAll('.dj-indice > div').forEach(function (d) {
+        d.style.display = !q || d.textContent.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().indexOf(q) > -1 ? '' : 'none';
+      });
+    };
   }
 
   // ── Hoja para imprimir: croquis del salón con la cabina marcada (+ otras zonas en hoja aparte) + minuto a minuto ──
@@ -989,7 +1014,7 @@
       '<p>' + sub + '</p>' +
       '<div class="venue-grid">' +
         '<button class="venue-card" data-ver="plano"><i class="fa-solid fa-cube"></i><strong>Plano en 3D</strong><span>En pantalla completa. Gíralo y acércate con los dedos o el mouse.</span></button>' +
-        '<button class="venue-card" data-ver="minuto"><i class="fa-solid fa-clock"></i><strong>Minuto a minuto</strong><span>' + (_rol === 'mesero' ? 'Mesas, montaje, menú y horarios del evento.' : _rol === 'anfitrion' ? 'Pendientes, croquis, invitados por mesa y horarios del evento.' : 'Croquis y horarios del evento.') + '</span></button>' +
+        '<button class="venue-card" data-ver="minuto"><i class="fa-solid ' + (_rol === 'cliente' ? 'fa-magnifying-glass' : 'fa-clock') + '"></i><strong>' + (_rol === 'cliente' ? 'Encuentra tu mesa y el programa' : 'Minuto a minuto') + '</strong><span>' + (_rol === 'mesero' ? 'Mesas, montaje, menú y horarios del evento.' : _rol === 'anfitrion' ? 'Pendientes, croquis, invitados por mesa y horarios del evento.' : _rol === 'cliente' ? 'Busca tu nombre para saber en qué mesa estás y consulta el croquis y los horarios del evento.' : 'Croquis y horarios del evento.') + '</span></button>' +
         (_rol === 'anfitrion' ? '<button class="venue-card" data-ver="mesas"><i class="fa-solid fa-users"></i><strong>Asignar invitados</strong><span>Agrega o edita los invitados de cada mesa de tu evento.</span></button>' +
           '<button class="venue-card" data-ver="aporta"><i class="fa-solid fa-utensils"></i><strong>Servicios y alimentos que traemos</strong><span>Anota servicios externos, alimentos, bebidas e insumos que traes por tu cuenta y sus horarios.</span></button>' : '') +
         '<button class="venue-card" data-ver="contingencia"><i class="fa-solid fa-file-arrow-down"></i><strong>Descargar para consultar sin internet</strong><span>Archivo ligero para abrir sin conexión o consultar en cualquier IA.</span></button>' +
@@ -1025,7 +1050,7 @@
       '<span class="dj-titulo">' + (avatarPerfil('sm') || '<i class="fa-solid ' + icono + '"></i>') + ' ' + titulo + '</span>' +
       '<button type="button" class="event-btn" id="dj-inicio"><i class="fa-solid fa-house"></i> Inicio</button>' +
       '<button type="button" class="event-btn" id="dj-plano"><i class="fa-solid fa-cube"></i> Plano en 3D</button>' +
-      '<button type="button" class="event-btn" id="dj-minuto"><i class="fa-solid fa-clock"></i> Minuto a minuto</button>' +
+      '<button type="button" class="event-btn" id="dj-minuto"><i class="fa-solid ' + (_rol === 'cliente' ? 'fa-magnifying-glass' : 'fa-clock') + '"></i> ' + (_rol === 'cliente' ? 'Tu mesa y programa' : 'Minuto a minuto') + '</button>' +
       (_rol === 'anfitrion' ? '<button type="button" class="event-btn active" id="dj-mesas"><i class="fa-solid fa-users"></i> Asignar invitados</button>' +
         '<button type="button" class="event-btn" id="dj-aporta"><i class="fa-solid fa-utensils"></i> Servicios y alimentos que traemos</button>' : '') +
       '<button type="button" class="event-btn" id="dj-contingencia"><i class="fa-solid fa-file-arrow-down"></i> Descargar para consultar sin internet</button>';
