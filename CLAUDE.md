@@ -144,6 +144,7 @@ respétalos; si un evento no los cumple, avisa antes de corregirlo.
   meseros (rol `"mesero"`) = esa misma + `WT` (`XVMWT`); DJ = la de su DJ: Alfred (AR Producciones de Lux) = `DJ`, Diego Corona = `DJD`.
   Si la de invitados, anfitriones o meseros ya la usa otro evento, se le agrega el día del evento (p. ej. `XVM12`, `XVM12AN`, `XVM12WT`). El planner las ve en Staff.
   Las contraseñas de eventos que ya se compartieron NO se cambian aunque no sigan la regla (la regla es para eventos nuevos).
+- Panel principal del planner/admin ("Resumen y gráficas"): además de los eventos vigentes muestra "Eventos concluidos" (los que ya pasaron, del más reciente al más antiguo), que se abren con un toque.
 - La lista de eventos de capitán, DJ y anfitrión va en orden cronológico: próximos primero (el más cercano arriba), luego los pasados y al final los sin fecha (`ordenCronologico` en brief.js).
 - Al tocar la cabina del DJ en el plano se muestra el DJ (proveedor con servicio "DJ" del evento).
 - Al tocar una mesa se muestran sus invitados, también en pantalla completa.

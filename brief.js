@@ -2287,8 +2287,23 @@
         function renderExecDashboard(filtrados) {
           if (!dash) return;
           var vigentes = filtrados.filter(function (it) { return it.diag.estado === 'activo' || it.diag.estado === 'incompleto'; });
+          // Eventos concluidos (ya pasaron): también en el panel principal, del más reciente al más antiguo
+          var concluidos = filtrados.filter(function (it) { return it.diag.estado === 'celebrado'; });
+          var agregarConcluidos = function () {
+            if (!concluidos.length) return;
+            var sec = document.createElement('section');
+            sec.className = 'exec-condensado exec-concluidos';
+            sec.innerHTML = '<div class="exec-cond-head"><div><h3><i class="fa-solid fa-flag-checkered"></i> Eventos concluidos (' + concluidos.length + ')</h3>' +
+              '<p>Del más reciente al más antiguo. Toca uno para abrirlo.</p></div></div>';
+            var g = document.createElement('div');
+            g.className = 'venue-grid';
+            concluidos.forEach(function (it) { g.appendChild(renderCard(it)); });
+            sec.appendChild(g);
+            dash.appendChild(sec);
+          };
           if (!vigentes.length) {
             dash.innerHTML = '<p class="vale-vacio">No hay eventos próximos ni incompletos que coincidan con la búsqueda.</p>';
+            agregarConcluidos();
             return;
           }
           var promAvance = Math.round(vigentes.reduce(function (s, it) { return s + it.diag.score; }, 0) / vigentes.length);
@@ -2495,6 +2510,7 @@
               if (hit) archivarEvento(hit.ev, openEventsModal);
             };
           });
+          agregarConcluidos();
         }
 
         function setTab(t) {
