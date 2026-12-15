@@ -105,6 +105,9 @@ respétalos; si un evento no los cumple, avisa antes de corregirlo.
 ## Centro de Convenciones Presidente (plantilla "presidente" en templates.js)
 - Jardín derecho real: 24.8 × 53.5 m (centro 57.8, 27.6) con el lago artificial a su medida real: 16.6 × 12.7 m, girado 90° (centro 61.2, 28.8). Ningún elemento del cóctel (periqueras, salas lounge) va sobre el agua: se acomodan debajo del lago. Al corregir un evento solo se ajusta el lago y lo que quede encima; no se copian elementos de otros planos.
 
+## Jardín La Flor (laflor.js)
+- Plantilla con el acomodo de los croquis de eventos anteriores en La Flor (OneDrive JARDINES/Jardin La FLor): barra y cocina techadas al poniente, DJ al norte, pista al centro, mesas a los lados, mesa principal al sur con pastel y regalos, baños al suroeste, cóctel y estacionamiento al sur. Medidas APROXIMADAS de la vista satelital (jardín ≈ 30 × 32 m); el repo jardin-la-flor-plano (16 × 20 m) no se usa para medidas. Pendiente confirmar en visita medidas, cascada, baños y barra.
+
 ## Rancho Los Potrillos (rancho.js)
 - Salón abierto con arcos; palapa de concreto ABIERTA con arcos en los 4 lados, con 2 mesas metálicas
   rectangulares de 10 sillas metálicas al centro, una tras otra a lo largo, y una barrita en la esquina del puente
