@@ -102,6 +102,9 @@ respétalos; si un evento no los cumple, avisa antes de corregirlo.
 - Hora de término del minuto: la escrita en la actividad "(H:MM PM – H:MM PM)"; si no hay, se deduce (en gris).
 - Planos con zonas (Rancho Los Potrillos): en la ficha técnica (los 3 en la misma hoja con `.vistas-3`) y en el minuto a minuto de todos los perfiles (pantalla e impresión) salen siempre 3 croquis en orden y con título: "Salón" (solo el salón, sin puente ni cóctel), "Cóctel" y "Áreas verdes" (abarcando los elementos de cada zona, sin estacionamiento ni calle; las demás vistas como "Alberca" no se agregan). Regla única compartida (`vistasCroquis` en rancho.js).
 
+## Centro de Convenciones Presidente (plantilla "presidente" en templates.js)
+- Jardín derecho real: 24.8 × 53.5 m (centro 57.8, 27.6) con el lago artificial a su medida real: 16.6 × 12.7 m, girado 90° (centro 61.2, 28.8). Ningún elemento del cóctel (periqueras, salas lounge) va sobre el agua: se acomodan debajo del lago. Al corregir un evento solo se ajusta el lago y lo que quede encima; no se copian elementos de otros planos.
+
 ## Rancho Los Potrillos (rancho.js)
 - Salón abierto con arcos; palapa de concreto ABIERTA con arcos en los 4 lados, con 2 mesas metálicas
   rectangulares de 10 sillas metálicas al centro, una tras otra a lo largo, y una barrita en la esquina del puente
