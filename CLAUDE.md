@@ -59,6 +59,7 @@ respétalos; si un evento no los cumple, avisa antes de corregirlo.
 - Letras gigantes con `proveeOtro` (p. ej. Cataleya) no van en la requisición ni piden focos.
 - Vitroleros: `brief.vitroleros` (cantidad fija, elegir cristal pequeño o plástico grande) o uno por sabor de agua.
 - Por mesero: 1 descanso (madera o metálico), 1 charola de bar y 1 de grasa.
+- Números de mesa: la "Base metálica para numeración" solo se pide con los números ACRÍLICOS ya elegidos; los de madera van solos y, sin modelo elegido, no se supone base.
 - Letras gigantes del plano llevan su texto (campo `letras`, p. ej. "M&E"); en bodega solo hay E, L, O, V y XV.
   `letrasPorConfirmar` = aún no se sabe si van (queda en "Falta definir"); `letrasSinFocos` = van sin focos (no se piden focos ni extensiones).
 - Alfombra roja y chisperos salen del plano. Si un proveedor tiene servicio "Chisperos", "Falta definir" solo pregunta momento y quién los detona.

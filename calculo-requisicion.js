@@ -215,7 +215,8 @@
     if (numeradas) {
       var numInv = L.banquete.map(function (e) { return e.inventario && e.inventario.numero; }).find(Boolean);
       sumar(numInv || 'Números de mesa (acrílico o madera)', numeradas, 'Identificadores de mesa');
-      sumar('Base metálica para numeración de mesas', numeradas, 'Identificadores de mesa');
+      // Los números de madera se usan solos; la base metálica solo va con los acrílicos ya elegidos
+      if (numInv && /acril/.test(norm(numInv))) sumar('Base metálica para numeración de mesas', numeradas, 'Identificadores de mesa');
     }
     if (/cojin/.test(norm(b.vajilla_color || '')) && L.banquete.some(function (e) { return e.mesaConfig && e.mesaConfig.tipoSilla === 'crossback'; })) {
       var cb = L.banquete.filter(function (e) { return e.mesaConfig && e.mesaConfig.tipoSilla === 'crossback'; }).reduce(function (s, e) { return s + (parseInt(e.chairs, 10) || 0); }, 0);
