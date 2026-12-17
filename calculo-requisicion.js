@@ -434,8 +434,7 @@
       pendientes.unshift('El plano tiene ' + L.total + ' lugares (mesas + principal) y son ' + invitados + ' invitados: usa "Cuadrar sillas con invitados" para ajustar las mesas en el plano. ' +
         'El plano refleja lo que debe haber: de ahí salen las cantidades por lugar.');
     }
-    var conLista = L.banquete.some(function (e) { return e.mesaConfig && e.mesaConfig.invitados && e.mesaConfig.invitados.length; });
-    if (invitados && !conLista) pendientes.push('Falta definir cuántas sillas va en cada mesa: depende de la lista de invitados.');
+    // Se maquetan y calculan los invitados contratados (brief), estén o no confirmados: la falta de lista no es pendiente
     // Lo que el anfitrión tiene que afinar (también lo ve en su minuto a minuto)
     (d.pendientesAnfitrion || []).forEach(function (p) { if (p) pendientes.push('Con el anfitrión: ' + p); });
     // Lo que anota el planner en el brief (un pendiente por renglón; solo lo ve el equipo)

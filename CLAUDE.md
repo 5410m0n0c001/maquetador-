@@ -28,6 +28,7 @@ respétalos; si un evento no los cumple, avisa antes de corregirlo.
 
 ## Mesas, lugares e invitados
 - Lugares del banquete (mesas + mesa principal) = invitados. La mesa principal cuenta dentro de los invitados.
+- Se maqueta y se calcula TODO para los invitados contratados del brief (p. ej. 200 lugares), estén o no confirmados; que falte la lista no es pendiente.
 - Con lista de invitados, cada mesa lleva tantas sillas como personas.
 - Numeración: la mesa principal es "Mesa principal" (mesaNum 0); las de invitados van de 1 en adelante,
   como las numere el cliente en su croquis.
