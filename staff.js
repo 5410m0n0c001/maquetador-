@@ -300,7 +300,7 @@
       'td.caja{border-left:1px solid var(--line);width:80px}.aviso{color:var(--pink);margin-top:8px}' +
       '.footer{margin-top:12px;padding-top:6px;border-top:1px solid var(--gold);font-size:8px;color:var(--gray);text-align:center}' +
       '@media print{.toolbar{display:none}body{margin:0;max-width:none}@page{size:letter;margin:1.2cm}}</style></head><body>' +
-      '<div class="toolbar"><span>Vista previa · Hoja de staff</span><button onclick="window.print()">Imprimir / Guardar PDF</button></div>' +
+      '<div class="toolbar"><span>Vista previa · Hoja de staff</span><span style="flex:1;text-align:right;font-size:11px;line-height:1.3;opacity:.85;padding:0 12px">Para PDF: en Destino elige «Guardar como PDF» (no «Microsoft Print to PDF») y quita «Encabezados y pies de página».</span><button onclick="window.print()">Imprimir / Guardar PDF</button></div>' +
       '<header class="head"><img src="' + esc(logo) + '" alt="Primavera Events Group"><div><div class="marca">Primavera Events Group®</div><div class="sub">Staff del evento</div></div>' +
         '<div class="titulo"><h1>Hoja de staff</h1><div>' + esc(resumen(lista)) + '</div></div></header>' +
       '<section class="datos"><div><b>Evento</b>' + esc(ev.nombre) + '</div><div><b>Fecha</b>' + esc(fecha) + '</div><div><b>Personas</b>' + esc(b.invitados || '') + '</div></section>' +

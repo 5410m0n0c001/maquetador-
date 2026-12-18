@@ -362,7 +362,7 @@
       '.mesa ul{list-style:none;margin:0;padding:0}.mesa li{display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px dashed #eee}.mesa li:last-child{border:0}' +
       '.footer{margin-top:14px;padding-top:6px;border-top:1px solid var(--gold);font-size:8px;color:var(--gray);text-align:center}' +
       '@media print{.toolbar{display:none}body{margin:0;max-width:none}@page{size:letter;margin:1.2cm}}</style></head><body>' +
-      '<div class="toolbar"><span>Vista previa · Lista de invitados por mesa</span><button onclick="window.print()">Imprimir / Guardar PDF</button></div>' +
+      '<div class="toolbar"><span>Vista previa · Lista de invitados por mesa</span><span style="flex:1;text-align:right;font-size:11px;line-height:1.3;opacity:.85;padding:0 12px">Para PDF: en Destino elige «Guardar como PDF» (no «Microsoft Print to PDF») y quita «Encabezados y pies de página».</span><button onclick="window.print()">Imprimir / Guardar PDF</button></div>' +
       '<header class="head"><img src="' + esc(logo) + '" alt="Primavera Events Group"><div><div class="marca">Primavera Events Group®</div><div class="sub">Invitados por mesa</div></div>' +
         '<div class="titulo"><h1>' + esc(ev.nombre) + '</h1><div>' + (fecha ? esc(fecha) + ' · ' : '') + total + ' personas en ' + mesas.length + ' mesas</div></div></header>' +
       '<div class="grid">' + bloques + '</div>' +

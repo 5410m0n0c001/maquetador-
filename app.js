@@ -2448,7 +2448,7 @@
       'h3{font-size:12px;margin-bottom:4px}ul{margin:0;padding-left:16px}li{margin-bottom:2px}' +
       '.footer{margin-top:18px;padding-top:8px;border-top:1px solid var(--gold);font-size:9px;color:var(--gray);text-align:center}' +
       '@media print{.toolbar{display:none}body{margin:0;max-width:none}@page{size:letter;margin:1.2cm}}</style></head><body>' +
-      '<div class="toolbar"><span>Vista previa · Plano de bodega</span><button onclick="window.print()">Imprimir / Guardar PDF</button></div>' +
+      '<div class="toolbar"><span>Vista previa · Plano de bodega</span><span style="flex:1;text-align:right;font-size:11px;line-height:1.3;opacity:.85;padding:0 12px">Para PDF: en Destino elige «Guardar como PDF» (no «Microsoft Print to PDF») y quita «Encabezados y pies de página».</span><button onclick="window.print()">Imprimir / Guardar PDF</button></div>' +
       '<header class="head"><img src="' + esc(logoUrl) + '" alt="Primavera Events Group"><div><div class="marca">Primavera Events Group®</div><div class="sub">Plano de bodega</div></div></header>' +
       '<h1>' + esc(nombre) + '</h1><p>' + AppState.terrain.w + ' × ' + AppState.terrain.h + ' m</p>' +
       (secciones || '<p>El plano todavía no tiene elementos.</p>') +
@@ -2892,7 +2892,7 @@
         ' .sec-montaje .kv div { padding: 2px 0; } .sec-montaje .mod, .sec-menu .mod { margin-bottom: 4px; font-size: 8.3px; line-height: 1.25; } .sec-montaje .mod .k, .sec-montaje .mod .v, .sec-menu .mod .k, .sec-menu .mod .v { padding: 1.5px 6px; } .sec-montaje .notas-fin { margin-top: 5px; } .sec-montaje table { margin-top: 5px !important; } .sec-montaje td, .sec-montaje th { padding: 1.5px 6px; font-size: 8px; } .sec-montaje h2 { margin-bottom: 4px; } }' +
       '</style></head><body>';
 
-    html += '<div class="toolbar"><span>Vista previa · Ficha técnica' + (modoReq === 'vale' ? ' + Vale de salida' : ' + Inventario completo') + '</span><button onclick="window.print()">Imprimir / Guardar PDF</button></div>';
+    html += '<div class="toolbar"><span>Vista previa · Ficha técnica' + (modoReq === 'vale' ? ' + Vale de salida' : ' + Inventario completo') + '</span><span style="flex:1;text-align:right;font-size:11px;line-height:1.3;opacity:.85;padding:0 12px">Para PDF: en Destino elige «Guardar como PDF» (no «Microsoft Print to PDF») y quita «Encabezados y pies de página».</span><button onclick="window.print()">Imprimir / Guardar PDF</button></div>';
 
     // Membrete
     html += '<header class="letterhead"><div class="brand"><img src="' + esc(logoUrl) + '" alt="Primavera Events Group">' +
@@ -3030,8 +3030,7 @@
           : 'Con ' + sg.mesas + ' mesas quedarían ' + sg.base + (sg.extra ? ' a ' + (sg.base + 1) : '') + ' personas por mesa, fuera del rango de 8 a 12: se necesitan entre ' +
             Math.ceil(sg.porRepartir / 12) + ' y ' + Math.floor(sg.porRepartir / 8) + ' mesas.') + '</p>';
       }
-      var conLista = tablesList.some(function (t) { return t.mesaConfig && t.mesaConfig.invitados && t.mesaConfig.invitados.length; });
-      if (!conLista) html += '<div class="pendientes"><b>Falta definir</b><ul><li>Cuántas personas se sientan en cada mesa: se necesita la lista de invitados.</li></ul></div>';
+      // Se maqueta para los invitados contratados: que falte la lista no es pendiente
       html += '</section>';
     }
 

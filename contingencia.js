@@ -1082,7 +1082,7 @@
       '@media print{.toolbar{display:none}body{padding:0}}' +
       '</style></head><body>' +
       '<div class="toolbar"><span>Lista alfabética de invitados (recepción) · ' + idx.length + ' nombres · ' + totalPases + ' lugares</span>' +
-        '<button onclick="window.print()">Imprimir / Guardar PDF</button></div>' +
+        '<span style="flex:1;text-align:right;font-size:11px;line-height:1.3;opacity:.85;padding:0 12px">Para PDF: en Destino elige «Guardar como PDF» (no «Microsoft Print to PDF») y quita «Encabezados y pies de página».</span><button onclick="window.print()">Imprimir / Guardar PDF</button></div>' +
       cuerpo +
       '</body></html>';
     w.document.open();

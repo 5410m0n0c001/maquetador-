@@ -712,7 +712,7 @@
       '.obs{border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-height:230px;margin-top:8px;break-inside:avoid;background:repeating-linear-gradient(to bottom,transparent 0,transparent 27px,#d4d4d8 27px,#d4d4d8 28px);background-position:0 26px}.obs b{color:var(--gray);background:#fff;padding-right:6px}' +
       '.footer{margin-top:10px;padding-top:6px;border-top:1px solid var(--gold);font-size:8px;color:var(--gray);text-align:center}' +
       '@media print{.toolbar{display:none}body{margin:0;max-width:none}@page{size:letter landscape;margin:1cm}thead{display:table-header-group}}</style></head><body>' +
-      '<div class="toolbar"><span>Vista previa · Vale de salida</span><button onclick="window.print()">Imprimir / Guardar PDF</button></div>' +
+      '<div class="toolbar"><span>Vista previa · Vale de salida</span><span style="flex:1;text-align:right;font-size:11px;line-height:1.3;opacity:.85;padding:0 12px">Para PDF: en Destino elige «Guardar como PDF» (no «Microsoft Print to PDF») y quita «Encabezados y pies de página».</span><button onclick="window.print()">Imprimir / Guardar PDF</button></div>' +
       '<header class="head"><img src="' + esc(logo) + '" alt="Primavera Events Group"><div><div class="marca">Primavera Events Group®</div><div class="sub">Control de mobiliario</div></div>' +
         '<div class="titulo"><h1>Vale de salida y regreso</h1><div>Folio PEG-' + esc(ev.id.slice(0, 6).toUpperCase()) + ' · Emitido ' + esc(new Date().toLocaleDateString('es-MX')) + '</div></div>' +
         (qr ? '<div class="qr">' + qr + '</div>' : '') + '</header>' +
@@ -845,7 +845,7 @@
       '.firma b{display:block;color:var(--pink);font-size:10px}.firma span{display:block;color:var(--gray);font-size:8.5px;margin-bottom:8px}.firma i{display:block;border-top:1px solid var(--ink);margin-top:18px;padding-top:2px;font-style:normal;color:var(--gray);font-size:8px}' +
       '.footer{margin-top:12px;padding-top:6px;border-top:1px solid var(--gold);font-size:8px;color:var(--gray);text-align:center}' +
       '@media print{.toolbar{display:none}body{margin:0;max-width:none}@page{size:letter;margin:1cm}thead{display:table-header-group}}</style></head><body>' +
-      '<div class="toolbar"><span>Vista previa · Inventario para llenar a mano</span><button onclick="window.print()">Imprimir / Guardar PDF</button></div>' +
+      '<div class="toolbar"><span>Vista previa · Inventario para llenar a mano</span><span style="flex:1;text-align:right;font-size:11px;line-height:1.3;opacity:.85;padding:0 12px">Para PDF: en Destino elige «Guardar como PDF» (no «Microsoft Print to PDF») y quita «Encabezados y pies de página».</span><button onclick="window.print()">Imprimir / Guardar PDF</button></div>' +
       '<header class="head"><img src="' + esc(logo) + '" alt="Primavera Events Group"><div><div class="marca">Primavera Events Group®</div><div class="sub">Inventario de mobiliario, equipo y servicios</div></div>' +
         '<div class="titulo"><h1>Inventario para llenar a mano</h1><div>' + (_inventario || []).length + ' artículos de bodega · ' + servs.length + ' servicios</div></div></header>' +
       '<section class="datos">' +

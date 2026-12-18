@@ -384,7 +384,7 @@
       '.firma{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:20px;break-inside:avoid}.firma div{border-top:1px solid var(--ink);padding-top:3px;color:var(--gray)}' +
       '.footer{margin-top:12px;padding-top:6px;border-top:1px solid var(--gold);font-size:8px;color:var(--gray);text-align:center}' +
       '@media print{.toolbar{display:none}body{margin:0;max-width:none}@page{size:letter;margin:1.1cm}}</style></head><body>' +
-      '<div class="toolbar"><span>Vista previa · Hoja del coordinador</span><button onclick="window.print()">Imprimir / Guardar PDF</button></div>' +
+      '<div class="toolbar"><span>Vista previa · Hoja del coordinador</span><span style="flex:1;text-align:right;font-size:11px;line-height:1.3;opacity:.85;padding:0 12px">Para PDF: en Destino elige «Guardar como PDF» (no «Microsoft Print to PDF») y quita «Encabezados y pies de página».</span><button onclick="window.print()">Imprimir / Guardar PDF</button></div>' +
       '<header class="head"><img src="' + esc(logo) + '" alt="Primavera Events Group"><div><div class="marca">Primavera Events Group®</div><div class="sub">Coordinación del evento</div></div>' +
         '<div class="titulo"><h1>Hoja del coordinador</h1><div>' + esc(ev.nombre) + (fecha ? ' · ' + esc(fecha) : '') + '</div></div></header>' +
       '<h2>Uniforme del día</h2><div class="kv">' + UNIFORME.map(function (u) { return '<div><b>' + u[1] + '</b>' + esc(c.uniforme[u[0]] || '') + '</div>'; }).join('') + '</div>' +
