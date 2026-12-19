@@ -284,8 +284,10 @@
       if (faltaCafe.length) pendientes.push('Café: definir ' + faltaCafe.join(', ').replace(/, ([^,]*)$/, ' y $1') + '.');
     }
     // Hielo en barra que se menciona en el brief (extras, observaciones)
-    var hielo = textoBrief.match(/(\d+)?\s*barras? de hielo/);
-    if (hielo) sumar('Hielo en barra', parseInt(hielo[1], 10) || 1, 'Bebidas y hielo', 'mencionado en el brief');
+    // (si se menciona varias veces, manda la cantidad más alta, p. ej. "2 barras de hielo" en el campo hielo)
+    var reHielo = /(\d+)?\s*barras? de hielo/g, mh, nHielo = 0;
+    while ((mh = reHielo.exec(textoBrief))) nHielo = Math.max(nHielo, parseInt(mh[1], 10) || 1);
+    if (nHielo) sumar('Hielo en barra', nHielo, 'Bebidas y hielo', 'mencionado en el brief');
 
     // Amenidades que salen de bodega
     var amen = (b.amenidades || []).map(norm);
