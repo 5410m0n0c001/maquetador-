@@ -99,6 +99,13 @@
     }
     // Lo que ya está en el vale de salida (contado físicamente) resuelve su pendiente: devuelve cuántas piezas hay
     var itemsVale = (d.vale && d.vale.items) || [];
+    // Letras con focos: pregunta solo lo que el vale aún no trae (focos y/o extensiones)
+    function pendienteLetras() {
+      var faltan = [];
+      if (!enVale(/foco/)) faltan.push('cuántos focos lleva cada letra');
+      if (!enVale(/extension/)) faltan.push('cuántas extensiones se ocupan');
+      if (faltan.length) pendientes.push('Letras gigantes: definir ' + faltan.join(' y ') + '.');
+    }
     function enVale(re) {
       return itemsVale.filter(function (i) { return (parseInt(i.cant, 10) || 0) > 0 && re.test(norm(i.nombre)); })
         .reduce(function (s, i) { return s + (parseInt(i.cant, 10) || 0); }, 0);
@@ -302,7 +309,7 @@
     if (ilumina) {
       sumar('Focos para letras gigantes', '', 'Iluminación y eléctrico', 'POR CONFIRMAR: cuántos focos lleva cada letra');
       sumar('Extensión eléctrica', '', 'Iluminación y eléctrico', 'POR CONFIRMAR: cuántas');
-      pendientes.push('Letras gigantes: definir cuántos focos lleva cada letra y cuántas extensiones se ocupan.');
+      pendienteLetras();
     }
 
     // Barras: la barra fija es del venue (siempre está); las montables las lleva PEG.
@@ -351,7 +358,7 @@
     if (ilumina && !items.some(function (i) { return i.nombre === 'Focos para letras gigantes'; })) {
       sumar('Focos para letras gigantes', '', 'Iluminación y eléctrico', 'POR CONFIRMAR: cuántos focos lleva cada letra');
       sumar('Extensión eléctrica', '', 'Iluminación y eléctrico', 'POR CONFIRMAR: cuántas');
-      pendientes.push('Letras gigantes: definir cuántos focos lleva cada letra y cuántas extensiones se ocupan.');
+      pendienteLetras();
     }
     if (!ilumina && !enVale(/extension/)) pendientes.push('Extensiones eléctricas: definir si se llevan y cuántas.');
     // Chisperos colocados en el plano
